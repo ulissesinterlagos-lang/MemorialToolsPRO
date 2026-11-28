@@ -49,7 +49,7 @@
   },
   {
     "id": "TASK-09",
-    "status": "pending",
+    "status": "done",
     "title": "Cálculo de Volumes (Corte e Aterro) e Perfis Topográficos",
     "description": "Criar core/earthwork.py para: 1) Cálculo de volume de corte, aterro e saldo entre dois MDTs (terreno primitivo vs projeto) ou entre MDT e plano de cota fixa (platô) pelo método dos prismas triangulares; 2) Extração de perfil longitudinal e seções transversais ao longo de um alinhamento/eixo. Incluir testes em tests/test_earthwork.py."
   },
