@@ -67,7 +67,7 @@
   },
   {
     "id": "TASK-12",
-    "status": "pending",
+    "status": "done",
     "title": "Integração Total na Interface CAD (Menus Topográficos, SIGEF, Memoriais e MDT)",
     "description": "Expandir ui/cad_viewport.py e criar ui/dialogs.py conectando todas as ferramentas do núcleo (core/) aos menus da interface: Assistente de Importação (TXT/CSV, Estação Total, RINEX, DXF, SHP, GPKG), Importar/Exportar Planilha SIGEF (.ods), Gerador Interativo de Memorial Descritivo (com escolha de modelo INCRA/Cartório/Prefeitura/Usucapião), Ferramenta de Desmembramento de Área, Gerador de Curvas de Nível/Volumes e Exportação de Planta Final DXF."
   }
