@@ -1,11 +1,21 @@
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 from google import genai
 from google.genai import types
+from openai import OpenAI
 
 TASKS_FILE = "TASKS.json"
+
+SYSTEM_INSTRUCTION = (
+    "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia (INCRA/SIGEF) e CAD em Python. "
+    "Responda EXCLUSIVAMENTE com um objeto JSON válido no formato: "
+    '{"files": {"caminho/do/arquivo.py": "codigo completo aqui", "tests/test_arquivo.py": "codigo dos testes aqui"}}. '
+    "Não inclua explicações fora do JSON. Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional."
+)
 
 def load_tasks():
     with open(TASKS_FILE, "r", encoding="utf-8") as f:
@@ -45,40 +55,114 @@ def write_generated_files(files_dict):
             f.write(content)
         print(f"[ARQUIVO CRIADO/ATUALIZADO]: {clean_path}")
 
-def call_gemini_agent(prompt):
+def parse_and_save_json(raw_text):
+    # Limpa eventuais blocos markdown ```json ... ```
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.MULTILINE)
+    data = json.loads(cleaned)
+    if "files" in data and isinstance(data["files"], dict) and len(data["files"]) > 0:
+        write_generated_files(data["files"])
+        return True
+    return False
+
+def get_available_gemini_models(client):
+    discovered = []
+    try:
+        for m in client.models.list():
+            name = m.name.replace("models/", "")
+            if "gemini" in name and not any(x in name for x in ["embedding", "imagen", "veo", "audio", "tts", "robotics", "computer"]):
+                discovered.append(name)
+    except Exception as e:
+        print(f"Aviso ao listar modelos Gemini: {e}")
+
+    def priority(name):
+        score = 0
+        if "pro" in name:
+            score -= 20
+        if "flash" in name and "lite" not in name:
+            score -= 10
+        if "3." in name:
+            score -= 5
+        return score
+
+    models = sorted(list(set(discovered)), key=priority)
+    return models if models else ["gemini-3.8-flash", "gemini-2.5-flash"]
+
+def try_gemini(prompt):
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY nao encontrada nos Secrets do GitHub!")
+        return False
 
     client = genai.Client(api_key=api_key)
+    models = get_available_gemini_models(client)
+    print(f"[Gemini] Modelos detectados: {models[:5]}")
 
-    system_instruction = (
-        "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia (INCRA/SIGEF) e CAD em Python. "
-        "Responda EXCLUSIVAMENTE com um objeto JSON válido no formato: "
-        '{"files": {"caminho/do/arquivo.py": "codigo completo aqui", "tests/test_arquivo.py": "codigo dos testes aqui"}}. '
-        "Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional."
+    for model_name in models[:5]:
+        for retry in range(2):
+            try:
+                print(f"[Gemini] Chamando {model_name} (tentativa {retry + 1})...")
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        response_mime_type="application/json",
+                        temperature=0.2,
+                    ),
+                )
+                if parse_and_save_json(response.text):
+                    return True
+            except Exception as e:
+                err_str = str(e)
+                print(f"[Gemini] Aviso em {model_name}: {err_str[:200]}")
+                if "503" in err_str or "429" in err_str:
+                    time.sleep(8)
+                else:
+                    break
+    return False
+
+def try_openrouter(prompt):
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        print("[OpenRouter] Chave OPENROUTER_API_KEY nao configurada.")
+        return False
+
+    client = OpenAI(
+        base_url="https://openrouter.ai",
+        api_key=api_key,
     )
 
-    for model_name in ["gemini-3.1-pro-preview", "gemini-3.8-flash"]:
+    # Modelos gratuitos fortes em codigo no OpenRouter + roteador automatico :free
+    free_models = [
+        "qwen/qwen3-coder:free",
+        "deepseek/deepseek-r1:free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "openrouter/free"
+    ]
 
+    for model_name in free_models:
         try:
-            print(f"Chamando modelo {model_name}...")
-            response = client.models.generate_content(
+            print(f"[OpenRouter] Chamando fallback {model_name}...")
+            response = client.chat.completions.create(
                 model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    response_mime_type="application/json",
-                    temperature=0.2,
-                ),
+                messages=[
+                    {"role": "system", "content": SYSTEM_INSTRUCTION},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.2,
             )
-            data = json.loads(response.text)
-            if "files" in data and isinstance(data["files"], dict) and len(data["files"]) > 0:
-                write_generated_files(data["files"])
+            content = response.choices[0].message.content
+            if content and parse_and_save_json(content):
                 return True
         except Exception as e:
-            print(f"Aviso ao usar {model_name}: {e}")
+            print(f"[OpenRouter] Aviso em {model_name}: {str(e)[:200]}")
+            time.sleep(5)
     return False
+
+def call_ai_agents(prompt):
+    if try_gemini(prompt):
+        return True
+    print("Alternando para redundancia OpenRouter...")
+    return try_openrouter(prompt)
 
 def run_validation(task_id):
     has_core = os.path.exists("core") and any(f.endswith(".py") and f != "__init__.py" for f in os.listdir("core"))
@@ -115,8 +199,8 @@ def main():
         f"Gere todos os arquivos necessarios para implementar esta tarefa e seus respectivos testes unitarios em tests/."
     )
 
-    if not call_gemini_agent(prompt):
-        print("Falha ao obter resposta valida da API do Gemini.")
+    if not call_ai_agents(prompt):
+        print("Falha ao obter resposta valida tanto no Gemini quanto no OpenRouter.")
         sys.exit(1)
 
     for attempt in range(3):
@@ -128,13 +212,13 @@ def main():
             save_tasks(tasks)
             sys.exit(0)
 
-        print(f"Testes falharam (tentativa {attempt + 1}/3). Solicitando correcao ao Gemini...")
+        print(f"Testes falharam (tentativa {attempt + 1}/3). Solicitando correcao aos agentes...")
         fix_prompt = (
             f"CONTEXTO ATUAL DO PROJETO:\n{get_project_context()}\n\n"
             f"ERRO NA VALIDACAO DA {current_task['id']}:\n{logs[-3000:]}\n\n"
             f"Corrija os arquivos necessarios para que todos os testes passem."
         )
-        call_gemini_agent(fix_prompt)
+        call_ai_agents(fix_prompt)
 
     print("Tarefa nao passou nos testes apos 3 tentativas. Sera retomada no proximo ciclo.")
 
