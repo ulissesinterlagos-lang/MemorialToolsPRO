@@ -7,7 +7,7 @@
   },
   {
     "id": "TASK-02",
-    "status": "pending",
+    "status": "done",
     "title": "Leitura e Geração de Planilha SIGEF (.ods)",
     "description": "Criar core/sigef_ods.py para ler e exportar planilhas no padrão oficial INCRA/SIGEF (.ods) contendo abas de identificação (Natureza, Situação, Município, Matrícula, ART/TRT) e vértices (código tipo M/P/V, longitude, latitude, altitude, sigma X/Y/Z, método de posicionamento, tipo de limite LA1-LA7, CNS e matrícula do confrontante) usando odfpy, com testes em tests/test_sigef.py."
   },
