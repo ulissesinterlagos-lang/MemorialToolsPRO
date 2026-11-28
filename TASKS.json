@@ -25,7 +25,7 @@
   },
   {
     "id": "TASK-05",
-    "status": "pending",
+    "status": "done",
     "title": "Importação e Exportação de Vetores GIS e CAD (DXF, SHP, GeoPackage, KML, GeoJSON)",
     "description": "Criar core/vector_io.py usando ezdxf e geopandas/pyogrio para importar e exportar: 1) Arquivos CAD (.dxf) com organização automática de camadas (PERIMETRO, VERTICES, TEXTOS_AZIMUTE_DISTANCIA, CONFRONTANTES, MALHA_UTM); 2) Arquivos GIS vetoriais: Shapefile (.shp), GeoPackage (.gpkg), GeoJSON (.geojson) e KML (.kml), preservando tabela de atributos e sistema de referência SIRGAS 2000. Incluir testes em tests/test_vector_io.py."
   },
