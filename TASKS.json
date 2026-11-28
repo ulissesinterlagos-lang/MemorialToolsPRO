@@ -13,7 +13,7 @@
   },
   {
     "id": "TASK-03",
-    "status": "pending",
+    "status": "done",
     "title": "Gerador de Memorial Descritivo Multi-Padrão (INCRA, Cartório, Prefeitura, Usucapião)",
     "description": "Criar core/memorial.py com motor de templates para gerar memoriais descritivos em .txt e .docx (python-docx) nos seguintes padrões brasileiros: 1) Padrão INCRA/SIGEF 3ª Edição (coordenadas geográficas/UTM, azimutes, distâncias, código de vértice e tipo de limite); 2) Padrão Cartório de Registro de Imóveis Urbano/Rural (rumos ou azimutes, confrontantes completos, área em m² e hectares); 3) Padrão Prefeitura/Loteamento (Lei 6.766/79 com frente, fundo, lateral direita/esquerda); 4) Padrão Usucapião. Incluir testes em tests/test_memorial.py."
   },
