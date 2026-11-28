@@ -559,8 +559,14 @@ def import_gis_vector(
     if gdf.crs is None:
         gdf = gdf.set_crs(epsg=EPSG_SIRGAS2000_GEOG)
 
-    if target_epsg is not None and gdf.crs.to_epsg() != target_epsg:
-        gdf = gdf.to_crs(epsg=target_epsg)
+    if target_epsg is not None:
+        try:
+            current_epsg = gdf.crs.to_epsg() if gdf.crs else None
+        except Exception:
+            current_epsg = None
+
+        if current_epsg is None or current_epsg != target_epsg:
+            gdf = gdf.to_crs(epsg=target_epsg)
 
     return gdf
 
@@ -660,12 +666,6 @@ def import_kml(filepath: str | Path) -> gpd.GeoDataFrame:
 
     tree = ET.parse(str(path))
     root = tree.getroot()
-
-    # Trata namespaces KML
-    ns = {"kml": "http://www.opengis.net/kml/2.2"}
-    if not root.tag.endswith("kml"):
-        # Sem namespace explicito ou versao diferenciada
-        ns = {"kml": ""}
 
     def _find_all(element, tag_name: str):
         # Busca flexivel por tag com ou sem namespace

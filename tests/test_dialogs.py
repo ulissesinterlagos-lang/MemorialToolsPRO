@@ -17,7 +17,6 @@ from ui.dialogs import (
 @pytest.fixture
 def viewport_model() -> CadViewportModel:
     model = CadViewportModel(width=800.0, height=600.0)
-    # Adiciona poligono de teste
     demo_poly = [
         (500000.0, 8000000.0, 750.0),
         (500200.0, 8000000.0, 752.0),
@@ -39,7 +38,7 @@ def test_import_points_dialog_add_points(viewport_model: CadViewportModel):
 
     added = dlg._add_points_to_cad(pts, layer_name="TEST_LAYER")
     assert added == 2
-    assert len(viewport_model.entities) == 3  # 1 poligono + 2 pontos
+    assert len(viewport_model.entities) == 3
 
     pt_entities = [e for e in viewport_model.entities if e.geom_type == "POINT"]
     assert len(pt_entities) == 2
@@ -58,17 +57,15 @@ def test_memorial_dialog_build_generator(viewport_model: CadViewportModel):
     dlg = MemorialDialog(viewport_model)
     gen = dlg._build_memorial_generator()
 
-    assert gen.area_m2 == 40000.0  # 200m x 200m
+    assert gen.area_m2 == 40000.0
     assert gen.perimeter_m == 800.0
 
 
 def test_subdivision_dialog_execution(viewport_model: CadViewportModel):
     dlg = SubdivisionDialog(viewport_model)
 
-    # Executa mock de desmembramento no poligono de 200m x 200m (40.000m²)
     initial_entities_count = len(viewport_model.entities)
 
-    # Adiciona corte paralelo no modelo
     poly_entities = [e for e in viewport_model.entities if e.geom_type == "POLYGON"]
     assert len(poly_entities) == 1
 
@@ -86,7 +83,6 @@ def test_mdt_dialog_get_points(viewport_model: CadViewportModel):
     dlg = MdtTerrainDialog(viewport_model)
     pts = dlg._get_viewport_points()
 
-    # Deve retornar a nuvem de pontos fallback se nao houver pontos de entidade
     assert len(pts) >= 3
     assert pts[0][0] >= 500000.0
     assert pts[0][1] >= 8000000.0

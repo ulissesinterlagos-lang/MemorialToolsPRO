@@ -568,7 +568,7 @@ class TopographicSheetLayout:
         # Bordas Esquerda e Direita (Norte - Y)
         curr_y = start_y
         while curr_y <= end_y + 1e-4:
-            if min_draw_y + 5.0 * self.mm_to_m <= curr_y <= max_draw_x - 5.0 * self.mm_to_m:
+            if min_draw_y + 5.0 * self.mm_to_m <= curr_y <= max_draw_y - 5.0 * self.mm_to_m:
                 lbl_n = f"{curr_y:,.0f} m N".replace(",", ".")
                 # Borda esquerda
                 t_esq = msp.add_text(
@@ -578,8 +578,8 @@ class TopographicSheetLayout:
                 t_esq.set_placement((min_draw_x + 1.5 * self.mm_to_m, curr_y), align=TextEntityAlignment.BOTTOM_LEFT)
 
                 # Marca de borda (tick)
-                msp.add_line((min_draw_x, curr_y), (min_draw_x + 2.0 * self.mm_to_m), dxfattribs={"layer": "PRANCHA_MALHA_UTM"})
-                msp.add_line((max_draw_x, curr_y), (max_draw_x - 2.0 * self.mm_to_m), dxfattribs={"layer": "PRANCHA_MALHA_UTM"})
+                msp.add_line((min_draw_x, curr_y), (min_draw_x + 2.0 * self.mm_to_m, curr_y), dxfattribs={"layer": "PRANCHA_MALHA_UTM"})
+                msp.add_line((max_draw_x, curr_y), (max_draw_x - 2.0 * self.mm_to_m, curr_y), dxfattribs={"layer": "PRANCHA_MALHA_UTM"})
             curr_y += grid_sp
 
     # -------------------------------------------------------------------------

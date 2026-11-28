@@ -25,12 +25,14 @@ from ui.cad_viewport import (
     SnapMode,
 )
 from ui.dialogs import (
+    EarthworkDialog,
     ExportCadSheetDialog,
     ImportPointsDialog,
     MdtTerrainDialog,
     MemorialDialog,
     SigefDialog,
     SubdivisionDialog,
+    TraverseDialog,
 )
 
 
@@ -101,21 +103,24 @@ class TopoCadApp:
             with dpg.menu_bar():
                 with dpg.menu(label="Arquivo"):
                     dpg.add_menu_item(label="Novo Projeto", callback=lambda: self._on_new_project())
-                    dpg.add_menu_item(label="Importar Coordenadas (ASCII/CSV/Caderneta)...", callback=lambda: self.dlg_import_points.show())
+                    dpg.add_menu_item(label="Importar Coordenadas (ASCII/CSV)...", callback=lambda: ImportPointsDialog(self.viewport_model).show())
                     dpg.add_separator()
-                    dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: self.dlg_export_sheet.show())
-                    dpg.add_menu_item(label="Planilha SIGEF / INCRA (.ODS)...", callback=lambda: self.dlg_sigef.show())
-                    dpg.add_separator()
+                    dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: ExportCadSheetDialog(self.viewport_model).show())
+                    dpg.add_menu_item(label="Exportar Planilha SIGEF (.ODS)...", callback=lambda: SigefDialog(self.viewport_model).show())
                     dpg.add_menu_item(label="Sair", callback=lambda: dpg.destroy_context())
 
+                with dpg.menu(label="Topografia & Poligonais"):
+                    dpg.add_menu_item(label="Calcular e Compensar Poligonal (NBR 13133)...", callback=lambda: TraverseDialog(self.viewport_model).show())
+
                 with dpg.menu(label="MDT & Terraplenagem"):
-                    dpg.add_menu_item(label="Gerar TIN, Curvas de Nível & Volumes...", callback=lambda: self.dlg_mdt.show())
+                    dpg.add_menu_item(label="Gerar Malha Triangular & Curvas de Nível...", callback=lambda: MdtTerrainDialog(self.viewport_model).show())
+                    dpg.add_menu_item(label="Cálculo de Volumes (Corte e Aterro)...", callback=lambda: EarthworkDialog(self.viewport_model).show())
 
                 with dpg.menu(label="Parcelamento"):
-                    dpg.add_menu_item(label="Desmembramento & Remembramento de Glebas...", callback=lambda: self.dlg_subdivision.show())
+                    dpg.add_menu_item(label="Desmembramento Paralelo...", callback=lambda: SubdivisionDialog(self.viewport_model).show())
 
                 with dpg.menu(label="Documentos"):
-                    dpg.add_menu_item(label="Gerador de Memorial Descritivo Multi-Norma...", callback=lambda: self.dlg_memorial.show())
+                    dpg.add_menu_item(label="Memorial Descritivo & Certificações (.docx)...", callback=lambda: MemorialDialog(self.viewport_model).show())
 
                 with dpg.menu(label="Ajuda"):
                     dpg.add_menu_item(label="Sobre o Software Topográfico CAD", callback=lambda: None)
@@ -141,7 +146,6 @@ class TopoCadApp:
                                     callback=lambda s, app_data, user_data: self._on_layer_toggle(user_data, app_data),
                                 )
                                 dpg.add_text(name)
-                                # Marcador de cor da camada
                                 dpg.add_color_button(
                                     default_value=(*lay.color_rgb, 255),
                                     no_alpha=True,
@@ -157,11 +161,6 @@ class TopoCadApp:
                     dpg.add_checkbox(label="Ponto Final (Endpoint)", default_value=True, callback=lambda s, a: self._toggle_snap(SnapMode.ENDPOINT, a))
                     dpg.add_checkbox(label="Ponto Médio (Midpoint)", default_value=True, callback=lambda s, a: self._toggle_snap(SnapMode.MIDPOINT, a))
                     dpg.add_checkbox(label="Mais Próximo (Nearest)", default_value=False, callback=lambda s, a: self._toggle_snap(SnapMode.NEAREST, a))
-
-                    dpg.add_spacer(height=12)
-                    dpg.add_text("PROPRIEDADES DA SELEÇÃO", color=(0, 220, 255))
-                    dpg.add_separator()
-                    dpg.add_text("Nenhuma entidade selecionada.", tag="prop_selection_text", color=(180, 180, 180))
 
                 # Viewport CAD (Área de Desenho)
                 with dpg.group():
