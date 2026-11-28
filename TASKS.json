@@ -55,7 +55,7 @@
   },
   {
     "id": "TASK-10",
-    "status": "pending",
+    "status": "done",
     "title": "Geração Automática de Planta Topográfica, Quadro de Coordenadas e Selo/Carimbo",
     "description": "Criar core/drawing_layout.py usando ezdxf para montar pranchas técnicas automáticas em DXF: geração de malha de coordenadas UTM com cruzetas e textos nas bordas, tabela/quadro analítico de vértices (Vértice, Norte, Este, Altitude, Azimute, Distância), seta de Norte magnético/verdadeiro, escala gráfica e carimbo técnico padrão ABNT. Incluir testes em tests/test_drawing_layout.py."
   },
