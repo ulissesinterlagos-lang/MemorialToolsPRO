@@ -8,7 +8,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import dearpygui.dearpygui as dpg
+try:
+    import dearpygui.dearpygui as dpg
+except ImportError:
+    dpg = None
 
 from core.drawing_layout import DrawingLayoutOptions, PaperSize, StampData, generate_cad_sheet
 from core.geodesy import format_dms, polygon_area_and_perimeter
@@ -21,6 +24,14 @@ from ui.cad_viewport import (
     DearPyGuiCadViewport,
     SnapMode,
 )
+from ui.dialogs import (
+    ExportCadSheetDialog,
+    ImportPointsDialog,
+    MdtTerrainDialog,
+    MemorialDialog,
+    SigefDialog,
+    SubdivisionDialog,
+)
 
 
 class TopoCadApp:
@@ -29,6 +40,15 @@ class TopoCadApp:
     def __init__(self):
         self.viewport_model = CadViewportModel(width=1000.0, height=700.0)
         self.cad_view = DearPyGuiCadViewport(self.viewport_model)
+
+        # Instanciacao dos dialogos tecnicos integrados
+        self.dlg_import_points = ImportPointsDialog(self.viewport_model)
+        self.dlg_sigef = SigefDialog(self.viewport_model)
+        self.dlg_memorial = MemorialDialog(self.viewport_model)
+        self.dlg_subdivision = SubdivisionDialog(self.viewport_model)
+        self.dlg_mdt = MdtTerrainDialog(self.viewport_model)
+        self.dlg_export_sheet = ExportCadSheetDialog(self.viewport_model)
+
         self._populate_demo_data()
 
     def _populate_demo_data(self) -> None:
@@ -63,6 +83,9 @@ class TopoCadApp:
 
     def setup_gui(self) -> None:
         """Cria e organiza todos os containers e menus da aplicacao."""
+        if dpg is None:
+            raise RuntimeError("DearPyGui nao esta instalado no ambiente.")
+
         dpg.create_context()
         dpg.create_viewport(
             title="Software Topográfico CAD - [Georreferenciamento & Engenharia]",
@@ -74,43 +97,27 @@ class TopoCadApp:
 
         # Janela principal de tela cheia
         with dpg.window(tag="main_window", no_title_bar=True, no_resize=True, no_move=True):
-            # 1. Barra Superior de Menus Tecnicos
+            # 1. Barra Superior de Menus Tecnicos Integrados
             with dpg.menu_bar():
                 with dpg.menu(label="Arquivo"):
                     dpg.add_menu_item(label="Novo Projeto", callback=lambda: self._on_new_project())
-                    dpg.add_menu_item(label="Importar Coordenadas (ASCII/CSV)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Importar Vetor GIS (SHP/GPKG/KML)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Importar CAD (.DXF)...", callback=lambda: None)
+                    dpg.add_menu_item(label="Importar Coordenadas (ASCII/CSV/Caderneta)...", callback=lambda: self.dlg_import_points.show())
                     dpg.add_separator()
-                    dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Exportar Planilha SIGEF (.ODS)...", callback=lambda: None)
+                    dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: self.dlg_export_sheet.show())
+                    dpg.add_menu_item(label="Planilha SIGEF / INCRA (.ODS)...", callback=lambda: self.dlg_sigef.show())
+                    dpg.add_separator()
                     dpg.add_menu_item(label="Sair", callback=lambda: dpg.destroy_context())
 
-                with dpg.menu(label="Topografia & Poligonais"):
-                    dpg.add_menu_item(label="Calcular e Compensar Poligonal (NBR 13133)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Reduzir Caderneta de Campo (Leica/Topcon/Nikon)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Plano Topográfico Local (PTL - NBR 14166)...", callback=lambda: None)
-
                 with dpg.menu(label="MDT & Terraplenagem"):
-                    dpg.add_menu_item(label="Gerar Malha Triangular (TIN Delaunay)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Gerar Curvas de Nível...", callback=lambda: None)
-                    dpg.add_menu_item(label="Cálculo de Volumes (Corte e Aterro)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Perfil Longitudinal e Seções...", callback=lambda: None)
+                    dpg.add_menu_item(label="Gerar TIN, Curvas de Nível & Volumes...", callback=lambda: self.dlg_mdt.show())
 
                 with dpg.menu(label="Parcelamento"):
-                    dpg.add_menu_item(label="Desmembramento Paralelo...", callback=lambda: None)
-                    dpg.add_menu_item(label="Desmembramento Radial / Pivot...", callback=lambda: None)
-                    dpg.add_menu_item(label="Divisão em N Lotes...", callback=lambda: None)
-                    dpg.add_menu_item(label="Remembramento de Glebas...", callback=lambda: None)
+                    dpg.add_menu_item(label="Desmembramento & Remembramento de Glebas...", callback=lambda: self.dlg_subdivision.show())
 
                 with dpg.menu(label="Documentos"):
-                    dpg.add_menu_item(label="Memorial Descritivo INCRA/SIGEF (.docx)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Memorial Descritivo Cartório Lei 6.015 (.docx)...", callback=lambda: None)
-                    dpg.add_menu_item(label="Memorial de Loteamento / Prefeitura...", callback=lambda: None)
-                    dpg.add_menu_item(label="Memorial de Usucapião (Prov. CNJ 65)...", callback=lambda: None)
+                    dpg.add_menu_item(label="Gerador de Memorial Descritivo Multi-Norma...", callback=lambda: self.dlg_memorial.show())
 
                 with dpg.menu(label="Ajuda"):
-                    dpg.add_menu_item(label="Normas Técnicas (INCRA 3ª Ed / NBR 13133)", callback=lambda: None)
                     dpg.add_menu_item(label="Sobre o Software Topográfico CAD", callback=lambda: None)
 
             # 2. Layout Central Dividido: Painel Esquerdo (Camadas/Propriedades) + Viewport CAD
@@ -193,6 +200,9 @@ class TopoCadApp:
 
     def run(self) -> None:
         """Inicia a execucao da interface grafica."""
+        if dpg is None:
+            print("Aviso: DearPyGui nao disponivel para execucao da GUI.")
+            return
         dpg.show_viewport()
         dpg.start_dearpygui()
         dpg.destroy_context()
