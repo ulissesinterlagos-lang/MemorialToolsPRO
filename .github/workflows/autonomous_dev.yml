@@ -19,14 +19,15 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Instalar SDK Gemini e Bibliotecas Topograficas/CAD
+      - name: Instalar SDKs (Gemini + OpenRouter) e Bibliotecas Topograficas/CAD
         run: |
           python -m pip install --upgrade pip
-          pip install google-genai pytest pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui pyinstaller
+          pip install google-genai openai pytest pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui pyinstaller
 
       - name: Executar Ciclo dos Agentes de IA
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           python agent_runner.py
 
