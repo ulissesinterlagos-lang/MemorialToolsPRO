@@ -1,0 +1,32 @@
+[
+  {
+    "id": "TASK-01",
+    "status": "pending",
+    "title": "Núcleo Geodésico e Topográfico",
+    "description": "Criar core/geodesy.py com funções para cálculo de azimute, distância horizontal, área de poligonal fechada (Gauss), conversão UTM <-> Geográfica (SIRGAS 2000) usando pyproj e testes unitários em tests/test_geodesy.py."
+  },
+  {
+    "id": "TASK-02",
+    "status": "pending",
+    "title": "Leitura e Geração de Planilha SIGEF (.ods)",
+    "description": "Criar core/sigef_ods.py para ler e exportar planilhas no padrão oficial INCRA/SIGEF (.ods) contendo abas de identificação e vértices (código, longitude, latitude, altitude, sigma, método de posicionamento, confrontantes) usando odfpy, com testes em tests/test_sigef.py."
+  },
+  {
+    "id": "TASK-03",
+    "status": "pending",
+    "title": "Gerador de Memorial Descritivo",
+    "description": "Criar core/memorial.py que recebe uma lista ordenada de vértices e confrontantes e gera texto técnico padrão INCRA/Cartório (Inicia-se a descrição deste perímetro no vértice V1, de coordenadas N... E..., confrontando com...) exportando para .txt e .docx (python-docx), com testes em tests/test_memorial.py."
+  },
+  {
+    "id": "TASK-04",
+    "status": "pending",
+    "title": "Importação e Exportação CAD (.dxf)",
+    "description": "Criar core/dxf_io.py usando ezdxf para importar polilinhas/pontos de arquivos DXF e exportar poligonais fechadas com camadas (PERIMETRO, VERTICES, TEXTOS_AZIMUTE_DISTANCIA, MALHA_UTM), com testes em tests/test_dxf.py."
+  },
+  {
+    "id": "TASK-05",
+    "status": "pending",
+    "title": "Ambiente CAD Funcional (GUI DearPyGui)",
+    "description": "Criar main.py e ui/cad_viewport.py usando DearPyGui com canvas 2D interativo (zoom no scroll, pan no botão do meio, seleção de vértices, exibição de coordenadas UTM em tempo real) e barra de ferramentas para Importar SIGEF ODS, Exportar SIGEF ODS, Gerar Memorial e Exportar DXF."
+  }
+]
