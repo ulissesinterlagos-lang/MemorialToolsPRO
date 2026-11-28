@@ -148,8 +148,7 @@ class TopoCadApp:
                                 dpg.add_text(name)
                                 dpg.add_color_button(
                                     default_value=(*lay.color_rgb, 255),
-                                    no_alpha=True,
-                                    no_inputs=True,
+                                    no_alpha=True,                                   
                                     width=24,
                                     height=18,
                                 )
