@@ -71,4 +71,10 @@
     "title": "Integração Total na Interface CAD (Menus Topográficos, SIGEF, Memoriais e MDT)",
     "description": "Expandir ui/cad_viewport.py e criar ui/dialogs.py conectando todas as ferramentas do núcleo (core/) aos menus da interface: Assistente de Importação (TXT/CSV, Estação Total, RINEX, DXF, SHP, GPKG), Importar/Exportar Planilha SIGEF (.ods), Gerador Interativo de Memorial Descritivo (com escolha de modelo INCRA/Cartório/Prefeitura/Usucapião), Ferramenta de Desmembramento de Área, Gerador de Curvas de Nível/Volumes e Exportação de Planta Final DXF."
   }
+  ,{
+    "id": "TASK-13",
+    "status": "pending",
+    "title": "Auditoria Completa, Correção de Bugs e Otimização de Performance",
+    "description": "Revisar todos os arquivos em core/, ui/ e main.py. Corrigir possíveis erros de importação circular, falhas de integração entre os diálogos da UI e as funções do núcleo, otimizar a renderização do canvas DearPyGui para grandes nuvens de pontos/poligonais e garantir que o empacotamento PyInstaller inclua todos os dados e dependências ocultas (como pyproj/geopandas)."
+  }
 ]
