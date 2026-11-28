@@ -5,7 +5,6 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
-# Impede que o agendador automatico rode em cima de uma execucao manual
 concurrency:
   group: autonomous-cad-builder
   cancel-in-progress: false
@@ -40,8 +39,9 @@ jobs:
         run: |
           git config --local user.email "bot@github.com"
           git config --local user.name "Agente CAD Bot"
+          git rm -rf --cached --ignore-unmatch __pycache__ core/__pycache__ ui/__pycache__ tests/__pycache__ .pytest_cache
           git add .
-          git diff --quiet && git diff --staged --quiet || (git commit -m "feat(bot): atualizacao autonoma" && git pull --rebase origin main && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "feat(bot): atualizacao autonoma" && git pull --rebase -X theirs origin main && git push)
 
       - name: Gerar Executavel Windows (.exe) se main.py existir
         if: hashFiles('main.py') != ''
