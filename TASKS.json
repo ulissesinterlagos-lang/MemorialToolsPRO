@@ -61,7 +61,7 @@
   },
   {
     "id": "TASK-11",
-    "status": "pending",
+    "status": "done",
     "title": "Ambiente CAD Funcional 2D/3D (GUI DearPyGui - Parte 1: Viewport e Ferramentas Básicas)",
     "description": "Criar main.py e ui/cad_viewport.py usando DearPyGui com interface lógica e rápida: canvas 2D interativo (zoom no scroll, pan no botão do meio, snap magnético em vértices/endpoints, régua de medição de distância/azimute/área em tempo real), barra de status com coordenadas UTM e painel lateral de camadas (Layers) e propriedades."
   },
