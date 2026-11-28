@@ -1,7 +1,7 @@
 [
   {
     "id": "TASK-01",
-    "status": "done",
+    "status": "pending",
     "title": "Núcleo Geodésico e Topográfico",
     "description": "Criar core/geodesy.py com funções para cálculo de azimute, distância horizontal, área de poligonal fechada (Gauss), conversão UTM <-> Geográfica (SIRGAS 2000) usando pyproj e testes unitários em tests/test_geodesy.py."
   },
