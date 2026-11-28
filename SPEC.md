@@ -1,17 +1,24 @@
 # Especificação do Software Topográfico CAD (Estilo Métrica TOPO)
 
 ## Objetivo
-Construir um software desktop para Windows em Python compilável via PyInstaller/Nuitka, focado em topografia, georreferenciamento (INCRA/SIGEF) e CAD 2D rápido e lógico.
+Construir um software desktop para Windows em Python compilável via PyInstaller, focado em topografia, georreferenciamento (INCRA/SIGEF), parcelamento de solo e CAD 2D/3D rápido e lógico.
 
 ## Stack Obrigatória
 - Linguagem: Python 3.11+
-- Geodésia e Geometria: `pyproj`, `shapely`, `numpy`
+- Geodésia, Geometria e MDT: `pyproj`, `shapely`, `numpy`, `scipy`
+- Vetores GIS (SHP, GPKG, KML, GeoJSON): `geopandas`, `pyogrio`
 - Planilha SIGEF (.ods): `odfpy`, `pandas`
 - CAD (.dxf): `ezdxf`
-- Interface Gráfica (GUI): `DearPyGui` (foco em viewport 2D rápida com pan/zoom, snap de vértices e menus técnicos)
+- Documentos (.docx, .txt): `python-docx`
+- Interface Gráfica (GUI): `DearPyGui` (viewport 2D rápida com pan/zoom, snap de vértices e menus técnicos)
 - Testes: `pytest`
+
+## Normas e Padrões Brasileiros Obrigatórios
+1. **Datum e Projeções:** SIRGAS 2000 (EPSG:4674 Geográficas e zonas UTM 18S a 25S - EPSG:31978 a 31985), além de suporte a Plano Topográfico Local (PTL - NBR 14166).
+2. **Georreferenciamento:** Norma Técnica para Georreferenciamento de Imóveis Rurais (INCRA 3ª Edição / Manual Técnico de Posicionamento e Limites).
+3. **Topografia Clássica:** ABNT NBR 13133 (tolerâncias angulares e lineares de poligonais, irradiações).
+4. **Registro Público:** Padrões de Memorial Descritivo exigidos por Cartórios de Registro de Imóveis (Lei 6.015/73), Prefeituras (loteamentos - Lei 6.766/79) e USUCAPIÃO.
 
 ## Regras de Arquitetura
 1. Separar totalmente o núcleo matemático (`core/`) da interface gráfica (`ui/`).
-2. Todo cálculo topográfico deve suportar SIRGAS 2000 (UTM e Geográficas - EPSG:4674 e zonas UTM 18S a 25S).
-3. Nenhuma tarefa é considerada concluída sem testes unitários passando em `tests/`.
+2. Nenhuma tarefa é considerada concluída sem testes unitários passando em `tests/`.
