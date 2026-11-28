@@ -37,7 +37,7 @@
   },
   {
     "id": "TASK-07",
-    "status": "pending",
+    "status": "done",
     "title": "Parcelamento de Solo: Desmembramento, Remembramento e Divisão de Áreas",
     "description": "Criar core/subdivision.py usando shapely para operações topográficas de parcelamento: 1) Desmembramento de polígono por área exata definida pelo usuário (paralela a um lado ou partindo de um vértice fixo) usando busca binária geométrica; 2) Divisão em N lotes de áreas iguais; 3) Remembramento (fusão) de múltiplos polígonos adjacentes com limpeza de vértices colineares redundantes. Incluir testes em tests/test_subdivision.py."
   },
