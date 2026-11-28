@@ -1,7 +1,7 @@
 [
   {
     "id": "TASK-01",
-    "status": "pending",
+    "status": "done",
     "title": "Núcleo Geodésico, Topográfico e Plano Topográfico Local (PTL)",
     "description": "Criar core/geodesy.py com funções para cálculo de azimute, rumo, distância horizontal e inclinada, área de poligonal fechada (Gauss), conversão UTM <-> Geográfica (SIRGAS 2000 EPSG:4674 e zonas 18S-25S) e Plano Topográfico Local (NBR 14166) usando pyproj e numpy, com testes em tests/test_geodesy.py."
   },
