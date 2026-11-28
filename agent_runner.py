@@ -12,10 +12,15 @@ from openai import OpenAI
 TASKS_FILE = "TASKS.json"
 
 SYSTEM_INSTRUCTION = (
-    "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia (INCRA/SIGEF) e CAD em Python. "
-    "Responda EXCLUSIVAMENTE com um objeto JSON válido no formato: "
-    '{"files": {"caminho/do/arquivo.py": "codigo completo aqui", "tests/test_arquivo.py": "codigo dos testes aqui"}}. '
-    "Não inclua explicações fora do JSON. Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional."
+    "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia (INCRA/SIGEF) e CAD em Python.\n"
+    "Para criar ou atualizar arquivos, use EXCLUSIVAMENTE blocos XML no formato abaixo:\n\n"
+    "<file path=\"caminho/do/arquivo.py\">\n"
+    "codigo python completo aqui\n"
+    "</file>\n\n"
+    "Regras:\n"
+    "1. Você pode retornar múltiplos blocos <file path=\"...\"> na mesma resposta (código + testes).\n"
+    "2. Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional.\n"
+    "3. Não coloque ```python dentro das tags <file>, coloque apenas o código puro."
 )
 
 def load_tasks():
@@ -43,9 +48,17 @@ def get_project_context():
             context.append(f"=== main.py ===\n{f.read()}")
     return "\n\n".join(context)
 
-def write_generated_files(files_dict):
-    for rel_path, content in files_dict.items():
+def parse_and_save_files(raw_text):
+    # Extrai todos os blocos <file path="...">...</file> sem problemas com aspas ou quebras de linha
+    pattern = re.compile(r'<file\s+path=["\']([^"\']+)["\']\s*>(.*?)</file>', re.DOTALL)
+    matches = pattern.findall(raw_text)
+    if not matches:
+        return False
+
+    for rel_path, content in matches:
         clean_path = rel_path.replace("\\", "/").lstrip("/")
+        # Remove eventuais cercas markdown ```python caso o modelo insira
+        clean_code = re.sub(r"^```[a-zA-Z]*\s*\n|\n```\s*$", "", content.strip())
         dir_name = os.path.dirname(clean_path)
         if dir_name:
             os.makedirs(dir_name, exist_ok=True)
@@ -53,22 +66,9 @@ def write_generated_files(files_dict):
             if dir_name in ["core", "ui"] and not os.path.exists(init_file):
                 open(init_file, "a").close()
         with open(clean_path, "w", encoding="utf-8") as f:
-            f.write(content)
+            f.write(clean_code + "\n")
         print(f"[ARQUIVO CRIADO/ATUALIZADO]: {clean_path}")
-
-def parse_and_save_json(raw_text):
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.MULTILINE)
-    # Tenta extrair o primeiro objeto JSON valido caso haja texto extra
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1:
-        cleaned = cleaned[start:end + 1]
-
-    data = json.loads(cleaned, strict=False)
-    if "files" in data and isinstance(data["files"], dict) and len(data["files"]) > 0:
-        write_generated_files(data["files"])
-        return True
-    return False
+    return True
 
 def get_available_gemini_models(client):
     discovered = []
@@ -118,12 +118,13 @@ def try_gemini(prompt):
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_INSTRUCTION,
-                        response_mime_type="application/json",
                         temperature=0.2,
                     ),
                 )
-                if parse_and_save_json(response.text):
+                if response.text and parse_and_save_files(response.text):
                     return True
+                else:
+                    print(f"[Gemini] {model_name} respondeu sem tags <file>.")
             except Exception as e:
                 err_str = str(e)
                 print(f"[Gemini] Aviso em {model_name}: {err_str[:220]}")
@@ -138,7 +139,6 @@ def get_free_openrouter_models():
         req = urllib.request.urlopen("https://openrouter.ai", timeout=10)
         payload = json.loads(req.read().decode("utf-8"))
         free_ids = [m["id"] for m in payload.get("data", []) if m.get("id", "").endswith(":free")]
-        # Prioriza modelos voltados para codigo/raciocinio
         preferred = [m for m in free_ids if any(k in m.lower() for k in ["coder", "deepseek", "qwen", "llama", "gemini", "mistral"])]
         return (preferred + free_ids)[:6]
     except Exception as e:
@@ -157,7 +157,7 @@ def try_openrouter(prompt):
     )
 
     free_models = get_free_openrouter_models()
-    print(f"[OpenRouter] Modelos gratuitos ativos encontrados: {free_models}")
+    print(f"[OpenRouter] Modelos gratuitos ativos: {free_models}")
 
     for model_name in free_models:
         try:
@@ -171,7 +171,7 @@ def try_openrouter(prompt):
                 temperature=0.2,
             )
             content = response.choices[0].message.content
-            if content and parse_and_save_json(content):
+            if content and parse_and_save_files(content):
                 return True
         except Exception as e:
             print(f"[OpenRouter] Aviso em {model_name}: {str(e)[:220]}")
@@ -216,7 +216,7 @@ def main():
         f"CONTEXTO ATUAL DO PROJETO:\n{context}\n\n"
         f"TAREFA ATUAL ({current_task['id']} - {current_task['title']}):\n"
         f"{current_task['description']}\n\n"
-        f"Gere todos os arquivos necessarios para implementar esta tarefa e seus respectivos testes unitarios em tests/."
+        f"Gere todos os arquivos necessarios usando tags <file path=\"...\"> para implementar esta tarefa e seus respectivos testes unitarios em tests/."
     )
 
     if not call_ai_agents(prompt):
@@ -236,7 +236,7 @@ def main():
         fix_prompt = (
             f"CONTEXTO ATUAL DO PROJETO:\n{get_project_context()}\n\n"
             f"ERRO NA VALIDACAO DA {current_task['id']}:\n{logs[-3000:]}\n\n"
-            f"Corrija os arquivos necessarios para que todos os testes passem."
+            f"Corrija os arquivos necessarios usando tags <file path=\"...\"> para que todos os testes passem."
         )
         call_ai_agents(fix_prompt)
 
