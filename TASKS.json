@@ -19,7 +19,7 @@
   },
   {
     "id": "TASK-04",
-    "status": "pending",
+    "status": "done",
     "title": "Importador Universal de Pontos e Dados Brutos (TXT, CSV, Estação Total, RINEX)",
     "description": "Criar core/importers_points.py para importar pontos de: 1) Arquivos ASCII configuráveis (TXT, CSV, XYZ, PNEZD, PENZ com delimitadores vírgula, ponto-e-vírgula, tab ou espaço); 2) Cadernetas de Estação Total (formatos Leica GSI, Topcon/Sokkia GTS/SDR, Nikon RAW) calculando coordenadas a partir de estação ocupada, ré, ângulo horizontal, ângulo zenital e distância inclinada; 3) Parser de cabeçalho e coordenadas aproximadas/épocas de arquivos RINEX (.obs / .24o / .rnx) para extração de pontos GNSS. Incluir testes em tests/test_importers_points.py."
   },
