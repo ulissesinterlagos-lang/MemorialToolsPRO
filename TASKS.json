@@ -2,31 +2,73 @@
   {
     "id": "TASK-01",
     "status": "pending",
-    "title": "Núcleo Geodésico e Topográfico",
-    "description": "Criar core/geodesy.py com funções para cálculo de azimute, distância horizontal, área de poligonal fechada (Gauss), conversão UTM <-> Geográfica (SIRGAS 2000) usando pyproj e testes unitários em tests/test_geodesy.py."
+    "title": "Núcleo Geodésico, Topográfico e Plano Topográfico Local (PTL)",
+    "description": "Criar core/geodesy.py com funções para cálculo de azimute, rumo, distância horizontal e inclinada, área de poligonal fechada (Gauss), conversão UTM <-> Geográfica (SIRGAS 2000 EPSG:4674 e zonas 18S-25S) e Plano Topográfico Local (NBR 14166) usando pyproj e numpy, com testes em tests/test_geodesy.py."
   },
   {
     "id": "TASK-02",
     "status": "pending",
     "title": "Leitura e Geração de Planilha SIGEF (.ods)",
-    "description": "Criar core/sigef_ods.py para ler e exportar planilhas no padrão oficial INCRA/SIGEF (.ods) contendo abas de identificação e vértices (código, longitude, latitude, altitude, sigma, método de posicionamento, confrontantes) usando odfpy, com testes em tests/test_sigef.py."
+    "description": "Criar core/sigef_ods.py para ler e exportar planilhas no padrão oficial INCRA/SIGEF (.ods) contendo abas de identificação (Natureza, Situação, Município, Matrícula, ART/TRT) e vértices (código tipo M/P/V, longitude, latitude, altitude, sigma X/Y/Z, método de posicionamento, tipo de limite LA1-LA7, CNS e matrícula do confrontante) usando odfpy, com testes em tests/test_sigef.py."
   },
   {
     "id": "TASK-03",
     "status": "pending",
-    "title": "Gerador de Memorial Descritivo",
-    "description": "Criar core/memorial.py que recebe uma lista ordenada de vértices e confrontantes e gera texto técnico padrão INCRA/Cartório (Inicia-se a descrição deste perímetro no vértice V1, de coordenadas N... E..., confrontando com...) exportando para .txt e .docx (python-docx), com testes em tests/test_memorial.py."
+    "title": "Gerador de Memorial Descritivo Multi-Padrão (INCRA, Cartório, Prefeitura, Usucapião)",
+    "description": "Criar core/memorial.py com motor de templates para gerar memoriais descritivos em .txt e .docx (python-docx) nos seguintes padrões brasileiros: 1) Padrão INCRA/SIGEF 3ª Edição (coordenadas geográficas/UTM, azimutes, distâncias, código de vértice e tipo de limite); 2) Padrão Cartório de Registro de Imóveis Urbano/Rural (rumos ou azimutes, confrontantes completos, área em m² e hectares); 3) Padrão Prefeitura/Loteamento (Lei 6.766/79 com frente, fundo, lateral direita/esquerda); 4) Padrão Usucapião. Incluir testes em tests/test_memorial.py."
   },
   {
     "id": "TASK-04",
     "status": "pending",
-    "title": "Importação e Exportação CAD (.dxf)",
-    "description": "Criar core/dxf_io.py usando ezdxf para importar polilinhas/pontos de arquivos DXF e exportar poligonais fechadas com camadas (PERIMETRO, VERTICES, TEXTOS_AZIMUTE_DISTANCIA, MALHA_UTM), com testes em tests/test_dxf.py."
+    "title": "Importador Universal de Pontos e Dados Brutos (TXT, CSV, Estação Total, RINEX)",
+    "description": "Criar core/importers_points.py para importar pontos de: 1) Arquivos ASCII configuráveis (TXT, CSV, XYZ, PNEZD, PENZ com delimitadores vírgula, ponto-e-vírgula, tab ou espaço); 2) Cadernetas de Estação Total (formatos Leica GSI, Topcon/Sokkia GTS/SDR, Nikon RAW) calculando coordenadas a partir de estação ocupada, ré, ângulo horizontal, ângulo zenital e distância inclinada; 3) Parser de cabeçalho e coordenadas aproximadas/épocas de arquivos RINEX (.obs / .24o / .rnx) para extração de pontos GNSS. Incluir testes em tests/test_importers_points.py."
   },
   {
     "id": "TASK-05",
     "status": "pending",
-    "title": "Ambiente CAD Funcional (GUI DearPyGui)",
-    "description": "Criar main.py e ui/cad_viewport.py usando DearPyGui com canvas 2D interativo (zoom no scroll, pan no botão do meio, seleção de vértices, exibição de coordenadas UTM em tempo real) e barra de ferramentas para Importar SIGEF ODS, Exportar SIGEF ODS, Gerar Memorial e Exportar DXF."
+    "title": "Importação e Exportação de Vetores GIS e CAD (DXF, SHP, GeoPackage, KML, GeoJSON)",
+    "description": "Criar core/vector_io.py usando ezdxf e geopandas/pyogrio para importar e exportar: 1) Arquivos CAD (.dxf) com organização automática de camadas (PERIMETRO, VERTICES, TEXTOS_AZIMUTE_DISTANCIA, CONFRONTANTES, MALHA_UTM); 2) Arquivos GIS vetoriais: Shapefile (.shp), GeoPackage (.gpkg), GeoJSON (.geojson) e KML (.kml), preservando tabela de atributos e sistema de referência SIRGAS 2000. Incluir testes em tests/test_vector_io.py."
+  },
+  {
+    "id": "TASK-06",
+    "status": "pending",
+    "title": "Cálculo e Ajustamento de Poligonal Topográfica (ABNT NBR 13133)",
+    "description": "Criar core/traverse.py para cálculo de poligonais fechadas, enquadradas e abertas. Implementar verificação de erro de fechamento angular e linear segundo tolerâncias da ABNT NBR 13133, distribuição de erro angular e compensação linear pelos métodos de Bowditch e Transit, além de cálculo de irradiações vinculadas às estações. Incluir testes em tests/test_traverse.py."
+  },
+  {
+    "id": "TASK-07",
+    "status": "pending",
+    "title": "Parcelamento de Solo: Desmembramento, Remembramento e Divisão de Áreas",
+    "description": "Criar core/subdivision.py usando shapely para operações topográficas de parcelamento: 1) Desmembramento de polígono por área exata definida pelo usuário (paralela a um lado ou partindo de um vértice fixo) usando busca binária geométrica; 2) Divisão em N lotes de áreas iguais; 3) Remembramento (fusão) de múltiplos polígonos adjacentes com limpeza de vértices colineares redundantes. Incluir testes em tests/test_subdivision.py."
+  },
+  {
+    "id": "TASK-08",
+    "status": "pending",
+    "title": "Modelo Digital de Terreno (MDT / TIN) e Geração de Curvas de Nível",
+    "description": "Criar core/dtm.py usando scipy.spatial.Delaunay e numpy para gerar malha triangular (TIN) a partir de nuvem de pontos 3D (X, Y, Z) com suporte a linhas obrigatórias (breaklines), interpolação de cota em qualquer ponto e extração vetorial de curvas de nível mestras e intermediárias (isolines) com suavização e exportação para DXF. Incluir testes em tests/test_dtm.py."
+  },
+  {
+    "id": "TASK-09",
+    "status": "pending",
+    "title": "Cálculo de Volumes (Corte e Aterro) e Perfis Topográficos",
+    "description": "Criar core/earthwork.py para: 1) Cálculo de volume de corte, aterro e saldo entre dois MDTs (terreno primitivo vs projeto) ou entre MDT e plano de cota fixa (platô) pelo método dos prismas triangulares; 2) Extração de perfil longitudinal e seções transversais ao longo de um alinhamento/eixo. Incluir testes em tests/test_earthwork.py."
+  },
+  {
+    "id": "TASK-10",
+    "status": "pending",
+    "title": "Geração Automática de Planta Topográfica, Quadro de Coordenadas e Selo/Carimbo",
+    "description": "Criar core/drawing_layout.py usando ezdxf para montar pranchas técnicas automáticas em DXF: geração de malha de coordenadas UTM com cruzetas e textos nas bordas, tabela/quadro analítico de vértices (Vértice, Norte, Este, Altitude, Azimute, Distância), seta de Norte magnético/verdadeiro, escala gráfica e carimbo técnico padrão ABNT. Incluir testes em tests/test_drawing_layout.py."
+  },
+  {
+    "id": "TASK-11",
+    "status": "pending",
+    "title": "Ambiente CAD Funcional 2D/3D (GUI DearPyGui - Parte 1: Viewport e Ferramentas Básicas)",
+    "description": "Criar main.py e ui/cad_viewport.py usando DearPyGui com interface lógica e rápida: canvas 2D interativo (zoom no scroll, pan no botão do meio, snap magnético em vértices/endpoints, régua de medição de distância/azimute/área em tempo real), barra de status com coordenadas UTM e painel lateral de camadas (Layers) e propriedades."
+  },
+  {
+    "id": "TASK-12",
+    "status": "pending",
+    "title": "Integração Total na Interface CAD (Menus Topográficos, SIGEF, Memoriais e MDT)",
+    "description": "Expandir ui/cad_viewport.py e criar ui/dialogs.py conectando todas as ferramentas do núcleo (core/) aos menus da interface: Assistente de Importação (TXT/CSV, Estação Total, RINEX, DXF, SHP, GPKG), Importar/Exportar Planilha SIGEF (.ods), Gerador Interativo de Memorial Descritivo (com escolha de modelo INCRA/Cartório/Prefeitura/Usucapião), Ferramenta de Desmembramento de Área, Gerador de Curvas de Nível/Volumes e Exportação de Planta Final DXF."
   }
 ]
