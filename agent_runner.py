@@ -59,7 +59,8 @@ def call_gemini_agent(prompt):
         "Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional."
     )
 
-    for model_name in ["gemini-2.5-pro", "gemini-2.5-flash"]:
+    for model_name in ["gemini-3.1-pro-preview", "gemini-3.8-flash"]:
+
         try:
             print(f"Chamando modelo {model_name}...")
             response = client.models.generate_content(
