@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.request
 from google import genai
 from google.genai import types
 from openai import OpenAI
@@ -56,9 +57,14 @@ def write_generated_files(files_dict):
         print(f"[ARQUIVO CRIADO/ATUALIZADO]: {clean_path}")
 
 def parse_and_save_json(raw_text):
-    # Limpa eventuais blocos markdown ```json ... ```
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.MULTILINE)
-    data = json.loads(cleaned)
+    # Tenta extrair o primeiro objeto JSON valido caso haja texto extra
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end != -1:
+        cleaned = cleaned[start:end + 1]
+
+    data = json.loads(cleaned, strict=False)
     if "files" in data and isinstance(data["files"], dict) and len(data["files"]) > 0:
         write_generated_files(data["files"])
         return True
@@ -66,26 +72,33 @@ def parse_and_save_json(raw_text):
 
 def get_available_gemini_models(client):
     discovered = []
+    banned = ["embedding", "imagen", "image", "veo", "audio", "tts", "robotics", "computer", "2.5-pro", "2.5-flash"]
     try:
         for m in client.models.list():
             name = m.name.replace("models/", "")
-            if "gemini" in name and not any(x in name for x in ["embedding", "imagen", "veo", "audio", "tts", "robotics", "computer"]):
+            if "gemini" in name and not any(x in name for x in banned):
                 discovered.append(name)
     except Exception as e:
         print(f"Aviso ao listar modelos Gemini: {e}")
 
     def priority(name):
         score = 0
-        if "pro" in name:
+        if "3.8" in name:
+            score -= 30
+        elif "3.7" in name:
+            score -= 25
+        elif "3.6" in name:
             score -= 20
-        if "flash" in name and "lite" not in name:
+        elif "3." in name:
+            score -= 15
+        if "pro" in name:
             score -= 10
-        if "3." in name:
+        if "flash" in name and "lite" not in name:
             score -= 5
         return score
 
     models = sorted(list(set(discovered)), key=priority)
-    return models if models else ["gemini-3.8-flash", "gemini-2.5-flash"]
+    return models if models else ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"]
 
 def try_gemini(prompt):
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -94,9 +107,9 @@ def try_gemini(prompt):
 
     client = genai.Client(api_key=api_key)
     models = get_available_gemini_models(client)
-    print(f"[Gemini] Modelos detectados: {models[:5]}")
+    print(f"[Gemini] Modelos de texto/codigo filtrados: {models[:6]}")
 
-    for model_name in models[:5]:
+    for model_name in models[:6]:
         for retry in range(2):
             try:
                 print(f"[Gemini] Chamando {model_name} (tentativa {retry + 1})...")
@@ -113,12 +126,24 @@ def try_gemini(prompt):
                     return True
             except Exception as e:
                 err_str = str(e)
-                print(f"[Gemini] Aviso em {model_name}: {err_str[:200]}")
+                print(f"[Gemini] Aviso em {model_name}: {err_str[:220]}")
                 if "503" in err_str or "429" in err_str:
                     time.sleep(8)
                 else:
-                    break
+                    time.sleep(2)
     return False
+
+def get_free_openrouter_models():
+    try:
+        req = urllib.request.urlopen("https://openrouter.ai", timeout=10)
+        payload = json.loads(req.read().decode("utf-8"))
+        free_ids = [m["id"] for m in payload.get("data", []) if m.get("id", "").endswith(":free")]
+        # Prioriza modelos voltados para codigo/raciocinio
+        preferred = [m for m in free_ids if any(k in m.lower() for k in ["coder", "deepseek", "qwen", "llama", "gemini", "mistral"])]
+        return (preferred + free_ids)[:6]
+    except Exception as e:
+        print(f"[OpenRouter] Nao foi possivel listar modelos: {e}")
+        return []
 
 def try_openrouter(prompt):
     api_key = os.environ.get("OPENROUTER_API_KEY")
@@ -131,13 +156,8 @@ def try_openrouter(prompt):
         api_key=api_key,
     )
 
-    # Modelos gratuitos fortes em codigo no OpenRouter + roteador automatico :free
-    free_models = [
-        "qwen/qwen3-coder:free",
-        "deepseek/deepseek-r1:free",
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "openrouter/free"
-    ]
+    free_models = get_free_openrouter_models()
+    print(f"[OpenRouter] Modelos gratuitos ativos encontrados: {free_models}")
 
     for model_name in free_models:
         try:
@@ -154,8 +174,8 @@ def try_openrouter(prompt):
             if content and parse_and_save_json(content):
                 return True
         except Exception as e:
-            print(f"[OpenRouter] Aviso em {model_name}: {str(e)[:200]}")
-            time.sleep(5)
+            print(f"[OpenRouter] Aviso em {model_name}: {str(e)[:220]}")
+            time.sleep(4)
     return False
 
 def call_ai_agents(prompt):
