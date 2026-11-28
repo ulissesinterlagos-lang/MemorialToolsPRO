@@ -13,11 +13,45 @@ def save_tasks(tasks):
     with open(TASKS_FILE, "w", encoding="utf-8") as f:
         json.dump(tasks, f, indent=2, ensure_ascii=False)
 
-def run_tests():
-    if not os.path.exists("tests") or not os.listdir("tests"):
-        return True, "Sem testes ainda."
+def check_files_exist(task_id):
+    # Garante que o agente realmente criou código e testes antes de validar
+    has_code = os.path.exists("core") and len(os.listdir("core")) > 0
+    if task_id in ["TASK-11", "TASK-12"]:
+        has_code = os.path.exists("main.py") and os.path.exists("ui")
+    has_tests = os.path.exists("tests") and any(f.startswith("test_") for f in os.listdir("tests"))
+    return has_code and (has_tests or task_id in ["TASK-11", "TASK-12"])
+
+def run_tests(task_id):
+    if not check_files_exist(task_id):
+        return False, "ERRO CRITICO: Os arquivos esperados em core/, ui/ ou tests/ NAO foram criados."
+    
+    if task_id in ["TASK-11", "TASK-12"]:
+        # Valida sintaxe da interface sem abrir janela grafica no servidor
+        res = subprocess.run([sys.executable, "-m", "py_compile", "main.py"], capture_output=True, text=True)
+        return res.returncode == 0, res.stdout + "\n" + res.stderr
+
     res = subprocess.run(["pytest", "-v"], capture_output=True, text=True)
     return res.returncode == 0, res.stdout + "\n" + res.stderr
+
+def run_aider(prompt):
+    # Tenta primeiro com Gemini 2.5 Pro; se falhar ou der cota, usa Gemini 2.5 Flash
+    for model in ["gemini/gemini-2.5-pro", "gemini/gemini-2.5-flash"]:
+        print(f"Executando Aider com modelo: {model}")
+        cmd = [
+            "aider",
+            "--model", model,
+            "--yes-always",
+            "--no-auto-commits",
+            "--no-show-model-warnings",
+            "--message", prompt,
+            "SPEC.md"
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        print(res.stdout[-2000:])
+        if res.stderr:
+            print("STDERR:", res.stderr[-1000:])
+        if res.returncode == 0 and "RateLimitError" not in res.stderr and "NotFoundError" not in res.stderr:
+            break
 
 def main():
     tasks = load_tasks()
@@ -33,45 +67,30 @@ def main():
         f"Leia o arquivo SPEC.md para seguir a arquitetura do projeto. "
         f"Sua missão atual é implementar a tarefa {current_task['id']} ({current_task['title']}): "
         f"{current_task['description']}. "
-        f"Crie os diretórios necessários (core/, ui/, tests/), escreva código limpo, completo e sem placeholders, "
-        f"e garanta que todos os testes unitários passem no pytest."
+        f"Voce DEVE criar os arquivos reais no disco (ex: core/... e tests/test_....py), "
+        f"escrever código limpo, completo e sem placeholders, "
+        f"e garantir que todos os testes unitários passem no pytest."
     )
 
-    # Executa o Aider em modo autônomo usando o Gemini 2.5 Pro
-    cmd = [
-        "aider",
-        "--model", "gemini/gemini-2.5-pro",
-        "--yes-always",
-        "--no-auto-commits",
-        "--message", prompt,
-        "SPEC.md"
-    ]
+    run_aider(prompt)
 
-    subprocess.run(cmd, check=False)
-
-    # Loop de validação automática (até 3 tentativas de autocorreção)
+    # Loop de validação rigorosa (até 3 tentativas de autocorreção)
     for attempt in range(3):
-        passed, logs = run_tests()
+        passed, logs = run_tests(current_task["id"])
         if passed:
-            print(f"Sucesso na {current_task['id']}!")
+            print(f"Sucesso real confirmado na {current_task['id']}!")
             current_task["status"] = "done"
             save_tasks(tasks)
             sys.exit(0)
         
-        print(f"Testes falharam (tentativa {attempt + 1}/3). Enviando erro para correção...")
+        print(f"Validação falhou (tentativa {attempt + 1}/3). Enviando erro para correção...")
         fix_prompt = (
-            f"Os testes do pytest falharam ao validar a {current_task['id']}. "
-            f"Analise o log de erro abaixo e corrija o código ou os testes até que tudo passe:\n\n{logs[-3000:]}"
+            f"A validação da {current_task['id']} falhou. "
+            f"Analise o log abaixo, crie os arquivos que faltam ou corrija os bugs até que tudo passe:\n\n{logs[-3000:]}"
         )
-        subprocess.run([
-            "aider",
-            "--model", "gemini/gemini-2.5-pro",
-            "--yes-always",
-            "--no-auto-commits",
-            "--message", fix_prompt
-        ], check=False)
+        run_aider(fix_prompt)
 
-    print("Não foi possível concluir a tarefa neste ciclo. Será tentado novamente no próximo ciclo.")
+    print("Não foi possível validar a tarefa neste ciclo. Mantendo como pending para o próximo ciclo.")
 
 if __name__ == "__main__":
     main()
