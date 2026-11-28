@@ -31,7 +31,7 @@
   },
   {
     "id": "TASK-06",
-    "status": "pending",
+    "status": "done",
     "title": "Cálculo e Ajustamento de Poligonal Topográfica (ABNT NBR 13133)",
     "description": "Criar core/traverse.py para cálculo de poligonais fechadas, enquadradas e abertas. Implementar verificação de erro de fechamento angular e linear segundo tolerâncias da ABNT NBR 13133, distribuição de erro angular e compensação linear pelos métodos de Bowditch e Transit, além de cálculo de irradiações vinculadas às estações. Incluir testes em tests/test_traverse.py."
   },
