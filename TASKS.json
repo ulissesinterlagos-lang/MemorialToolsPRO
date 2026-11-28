@@ -43,7 +43,7 @@
   },
   {
     "id": "TASK-08",
-    "status": "pending",
+    "status": "done",
     "title": "Modelo Digital de Terreno (MDT / TIN) e Geração de Curvas de Nível",
     "description": "Criar core/dtm.py usando scipy.spatial.Delaunay e numpy para gerar malha triangular (TIN) a partir de nuvem de pontos 3D (X, Y, Z) com suporte a linhas obrigatórias (breaklines), interpolação de cota em qualquer ponto e extração vetorial de curvas de nível mestras e intermediárias (isolines) com suavização e exportação para DXF. Incluir testes em tests/test_dtm.py."
   },
