@@ -366,17 +366,45 @@ def run_validation(task_id):
         and any(file.startswith("test_") for file in os.listdir("tests"))
     )
 
-    if task_id in ["TASK-11", "TASK-12"]:
+    if task_id in ["TASK-11", "TASK-12", "TASK-15"]:
         if not has_ui:
             return False, "Erro: main.py ou pasta ui/ nao foram criados."
 
-        result = subprocess.run(
-            [sys.executable, "-m", "py_compile", "main.py"],
-            capture_output=True,
-            text=True
-        )
+        targets = ["main.py"] + [
+            os.path.join("ui", name)
+            for name in sorted(os.listdir("ui"))
+            if name.endswith(".py")
+        ]
 
-        return result.returncode == 0, result.stdout + "\n" + result.stderr
+        for target in targets:
+            result = subprocess.run(
+                [sys.executable, "-m", "py_compile", target],
+                capture_output=True,
+                text=True
+            )
+            if result.returncode != 0:
+                return False, f"Erro de sintaxe em {target}:\n{result.stdout}\n{result.stderr}"
+
+        if task_id == "TASK-15":
+            for target in targets:
+                with open(target, "r", encoding="utf-8") as f:
+                    if "M-01" in f.read():
+                        return False, (
+                            f"Erro: {target} ainda contem vertices de exemplo (M-01). "
+                            "Remova a poligonal de demonstracao da inicializacao."
+                        )
+
+            if not os.path.exists("tests/test_startup_state.py"):
+                return False, "Erro: tests/test_startup_state.py nao foi criado."
+
+            result = subprocess.run(
+                ["pytest", "tests/test_startup_state.py", "-v"],
+                capture_output=True,
+                text=True
+            )
+            return result.returncode == 0, result.stdout + "\n" + result.stderr
+
+        return True, "Compilacao da interface concluida com sucesso."
 
     if not has_core or not has_tests:
         return False, "Erro: Arquivos de codigo em core/ ou testes em tests/ nao existem."
@@ -403,6 +431,22 @@ def build_task_prompt(task):
             "Nao altere codigo Python da aplicacao.\n"
             "Nao altere cron, segredos, nomes de jobs, upload-artifact ou action-gh-release.\n"
             "Gere o requirements.txt, requirements-build.txt e o workflow YAML completo atualizado."
+        )
+
+    if task["id"] == "TASK-15":
+        return (
+            "CONTEXTO ATUAL DO PROJETO:\n"
+            f"{get_project_context()}\n\n"
+            f"TAREFA ATUAL ({task['id']} - {task['title']}):\n"
+            f"{task['description']}\n\n"
+            "Regras especificas desta tarefa:\n"
+            "- Retorne os arquivos main.py e ui/cad_viewport.py COMPLETOS, substituindo os atuais.\n"
+            "- Retorne tambem ui/dialogs.py completo somente se precisar alterá-lo.\n"
+            "- Nao altere nenhum arquivo em core/.\n"
+            "- Nao mantenha nenhuma poligonal ou vertice de exemplo (M-01 a M-05) no codigo.\n"
+            "- Preserve todas as funcionalidades, menus, snap, camadas e ferramentas existentes.\n"
+            "- Crie apenas tests/test_startup_state.py, sem abrir janela DearPyGui nos testes.\n"
+            "- Nao use placeholders nem trechos omitidos."
         )
 
     return (
