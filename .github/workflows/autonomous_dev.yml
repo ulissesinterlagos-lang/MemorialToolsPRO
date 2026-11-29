@@ -1,3 +1,4 @@
+
 name: Fabrica Autonoma CAD Topografico
 
 on:
@@ -10,58 +11,98 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-code:
-    runs-on: windows-latest
-    timeout-minutes: 25
+  # 1. Roda no Linux (inicia rápido e consome metade da cota do GitHub)
+  agentes-ia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      houve_alteracao: ${{ steps.git_push.outputs.changed }}
 
     steps:
       - name: Baixar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Python 3.11
-        uses: actions/setup-python@v5
+      - name: Instalar uv (gerenciador ultra-rapido)
+        uses: astral-sh/setup-uv@v4
         with:
-          python-version: '3.11'
+          enable-cache: true
 
-      - name: Instalar SDKs (Gemini + OpenRouter) e Bibliotecas Topograficas/CAD
+      - name: Configurar Python 3.11
+        run: uv python install 3.11
+
+      - name: Instalar dependencias
         run: |
-          python -m pip install --upgrade pip
-          pip install google-genai openai pytest pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui pyinstaller
+          uv venv --python 3.11
+          uv pip install google-genai openai pytest pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui
 
       - name: Executar Ciclo dos Agentes de IA
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          python agent_runner.py
+          uv run python agent_runner.py
 
       - name: Salvar progresso no GitHub
+        id: git_push
         run: |
           git config --local user.email "bot@github.com"
           git config --local user.name "Agente CAD Bot"
           git rm -rf --cached --ignore-unmatch __pycache__ core/__pycache__ ui/__pycache__ tests/__pycache__ .pytest_cache
           git add .
-          git diff --quiet && git diff --staged --quiet || (git commit -m "feat(bot): atualizacao autonoma" && git pull --rebase -X theirs origin main && git push)
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+          else
+            git commit -m "feat(bot): atualizacao autonoma"
+            git pull --rebase -X theirs origin main
+            git push
+            echo "changed=true" >> $GITHUB_OUTPUT
+          fi
 
-      - name: Gerar Executavel Windows (.exe) se main.py existir
-        if: hashFiles('main.py') != ''
+  # 2. Só liga a máquina Windows se houve código novo (ou se rodado manualmente)
+  compilar-windows:
+    needs: agentes-ia
+    if: needs.agentes-ia.outputs.houve_alteracao == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar repositorio atualizado
+        uses: actions/checkout@v4
+
+      - name: Verificar se main.py existe
+        id: check_main
+        shell: pwsh
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name "TopoCAD_Pro" main.py
+          if (Test-Path "main.py") { "exists=true" >> $env:GITHUB_OUTPUT } else { "exists=false" >> $env:GITHUB_OUTPUT }
+
+      - name: Instalar uv
+        if: steps.check_main.outputs.exists == 'true'
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Instalar dependencias de build e gerar .exe
+        if: steps.check_main.outputs.exists == 'true'
+        run: |
+          uv venv --python 3.11
+          uv pip install pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui pyinstaller
+          uv run pyinstaller --noconfirm --onefile --windowed --name "VitaCAD" main.py
 
       - name: Disponibilizar .exe para Download
-        if: hashFiles('dist/TopoCAD_Pro.exe') != ''
+        if: steps.check_main.outputs.exists == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: TopoCAD_Pro-Windows
-          path: dist/TopoCAD_Pro.exe
-          
+          name: VitaCAD
+          path: dist/VitaCAD.exe
+          compression-level: 0
+
       - name: Publicar na Release (Download Rápido)
-        if: hashFiles('dist/TopoCAD_Pro.exe') != ''
+        if: steps.check_main.outputs.exists == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-build
-          name: "Última Compilação (TopoCAD Pro)"
-          files: dist/TopoCAD_Pro.exe
+          name: "Última Compilação (VitaCAD)"
+          files: dist/VitaCAD.exe
           overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
