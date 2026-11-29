@@ -90,7 +90,6 @@ def get_project_context():
     
     return "\n\n".join(context)
 
-
 def parse_and_save_files(raw_text):
     pattern = re.compile(
         r'<file\s+path=["\']([^"\']+)["\']\s*>(.*?)</file>',
@@ -101,8 +100,15 @@ def parse_and_save_files(raw_text):
     if not matches:
         return False
 
+    saved_any = False
+
     for rel_path, content in matches:
         clean_path = rel_path.replace("\\", "/").lstrip("/")
+
+        if clean_path.startswith(".github/") or ".." in clean_path.split("/"):
+            print(f"[BLOQUEADO] Caminho protegido ignorado: {clean_path}")
+            continue
+
         clean_code = re.sub(
             r"^```[a-zA-Z0-9_-]*\s*\n|\n```\s*$",
             "",
@@ -121,9 +127,9 @@ def parse_and_save_files(raw_text):
             f.write(clean_code + "\n")
 
         print(f"[ARQUIVO CRIADO/ATUALIZADO]: {clean_path}")
+        saved_any = True
 
-    return True
-
+    return saved_any
 
 def get_available_gemini_models(client):
     discovered = []
