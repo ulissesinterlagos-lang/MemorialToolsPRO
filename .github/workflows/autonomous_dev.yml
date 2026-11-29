@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Baixar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Instalar uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10
 
       - name: Configurar Python 3.11
         run: uv python install 3.11
@@ -64,7 +64,7 @@ jobs:
 
     steps:
       - name: Baixar repositorio atualizado
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Verificar se main.py existe
         id: check_main
@@ -74,7 +74,7 @@ jobs:
 
       - name: Instalar uv
         if: steps.check_main.outputs.exists == 'true'
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v10
 
       - name: Instalar dependencias de build e gerar .exe
         if: steps.check_main.outputs.exists == 'true'
@@ -85,7 +85,7 @@ jobs:
 
       - name: Disponibilizar .exe para Download
         if: steps.check_main.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: VitaCAD
           path: dist/VitaCAD.exe
@@ -93,7 +93,7 @@ jobs:
 
       - name: Publicar na Release (Download Rápido)
         if: steps.check_main.outputs.exists == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-build
           name: "Última Compilação (VitaCAD)"
