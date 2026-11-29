@@ -191,7 +191,7 @@ def get_available_gemini_models(client):
     discovered = []
     banned = [
         "embedding", "imagen", "image", "veo", "audio", "tts",
-        "robotics", "computer", "2.5-pro", "2.5-flash"
+        "robotics", "computer", "2.5-pro", "2.5-flash", "lite"
     ]
 
     try:
