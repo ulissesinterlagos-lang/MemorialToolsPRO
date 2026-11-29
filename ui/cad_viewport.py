@@ -6,7 +6,7 @@ Fornece:
 3. Sistema de Snap magnetico em tempo real (Vertice, Ponto Final, Ponto Medio, Mais Proximo).
 4. Regua interativa com medicao de distancias horizontais, azimutes, diferencas de coordenadas e areas em tempo real.
 5. Gerenciamento estruturado de camadas (Layers) e entidades topograficas (Pontos, Linhas, Poligonos, Textos).
-6. Integracao completa e segura com o canvas de desenho do DearPyGui.
+6. Integracao completa e segura com o canvas de desenho do DearPyGui com suporte a resize responsivo.
 """
 
 from __future__ import annotations
@@ -132,8 +132,8 @@ class ViewportCamera:
 
     def __init__(
         self,
-        center_world_x: float = 500000.0,
-        center_world_y: float = 8000000.0,
+        center_world_x: float = 0.0,
+        center_world_y: float = 0.0,
         pixels_per_meter: float = 2.0,
         viewport_width: float = 800.0,
         viewport_height: float = 600.0,
@@ -314,9 +314,12 @@ class CadViewportModel:
         return (min_x, min_y, max_x, max_y) if has_any else None
 
     def zoom_extents(self, margin_factor: float = 0.90) -> bool:
-        """Enquadra toda a geometria visivel no viewport."""
+        """Enquadra toda a geometria visivel no viewport. Se vazio, reseta a vista sem erro."""
         bbox = self.get_bounding_box()
         if not bbox:
+            self.camera.center_x = 0.0
+            self.camera.center_y = 0.0
+            self.camera.scale = 2.0
             return False
         self.camera.zoom_extents(bbox[0], bbox[1], bbox[2], bbox[3], margin_factor)
         return True
@@ -431,6 +434,20 @@ class DearPyGuiCadViewport:
         self._is_panning = False
         self._last_mouse_pos = (0.0, 0.0)
 
+    def resize(self, width: float, height: float) -> None:
+        """Redimensiona o canvas da viewport dinamicamente no resize da janela."""
+        w = max(50.0, float(width))
+        h = max(50.0, float(height))
+        self.model.camera.width = w
+        self.model.camera.height = h
+
+        dpg = _get_dpg()
+        if dpg and dpg.does_item_exist(self.tag_drawlist):
+            dpg.set_item_width(self.tag_drawlist, int(w))
+            dpg.set_item_height(self.tag_drawlist, int(h))
+
+        self.render()
+
     def build_ui(self, parent: Any = None) -> None:
         """Monta os controles e canvas do viewport na janela DearPyGui."""
         dpg = _get_dpg()
@@ -440,7 +457,7 @@ class DearPyGuiCadViewport:
         group_kwargs = {"parent": parent} if parent is not None else {}
         with dpg.group(**group_kwargs):
             # Barra de ferramentas rápida do CAD
-            with dpg.group(horizontal=True):
+            with dpg.group(horizontal=True, tag="cad_toolbar_group"):
                 dpg.add_button(label="[+] Zoom Extents", callback=lambda: self._on_zoom_extents_click())
                 dpg.add_button(label="Pan", callback=lambda: self._set_tool(CadTool.PAN))
                 dpg.add_button(label="Selecionar", callback=lambda: self._set_tool(CadTool.SELECT))
@@ -461,6 +478,73 @@ class DearPyGuiCadViewport:
                 dpg.add_item_clicked_handler(button=2, callback=self._on_canvas_middle_click)
 
             dpg.bind_item_handler_registry(self.tag_drawlist, "cad_viewport_events")
+
+            # Handler global para scroll do mouse exclusivo na drawlist e arrasto para Pan
+            with dpg.handler_registry(tag="cad_viewport_mouse_handlers"):
+                dpg.add_mouse_wheel_handler(callback=self._on_mouse_wheel)
+                dpg.add_mouse_drag_handler(button=2, callback=self._on_mouse_drag)
+                dpg.add_mouse_drag_handler(button=0, callback=self._on_mouse_drag_left)
+
+    def _on_mouse_wheel(self, sender: Any, app_data: Any) -> None:
+        """Aplica zoom apenas quando o cursor estiver estritamente sobre a drawlist do canvas."""
+        dpg = _get_dpg()
+        if not dpg or not dpg.does_item_exist(self.tag_drawlist):
+            return
+
+        if not dpg.is_item_hovered(self.tag_drawlist):
+            return
+
+        wheel_delta = float(app_data)
+        if abs(wheel_delta) < 1e-4:
+            return
+
+        zoom_factor = 1.15 if wheel_delta > 0 else (1.0 / 1.15)
+        mx, my = dpg.get_mouse_pos()
+        dl_pos = dpg.get_item_pos(self.tag_drawlist) if dpg.does_item_exist(self.tag_drawlist) else (0, 0)
+        local_x = mx - dl_pos[0]
+        local_y = my - dl_pos[1]
+
+        self.model.camera.zoom_at_screen_pos(local_x, local_y, zoom_factor)
+        self.render()
+
+    def _on_mouse_drag(self, sender: Any, app_data: Any) -> None:
+        """Pan ao arrastar com botão do meio (roda do mouse pressionada)."""
+        dpg = _get_dpg()
+        if not dpg or not dpg.does_item_exist(self.tag_drawlist):
+            return
+
+        if not dpg.is_item_hovered(self.tag_drawlist):
+            return
+
+        # app_data no mouse_drag_handler e (button, [dx, dy]) ou similar
+        try:
+            dx = float(app_data[1])
+            dy = float(app_data[2])
+            # Desloca a camera em pixels
+            self.model.camera.pan_screen_delta(dx * 0.1, dy * 0.1)
+            self.render()
+        except Exception:
+            pass
+
+    def _on_mouse_drag_left(self, sender: Any, app_data: Any) -> None:
+        """Pan ao arrastar com botão esquerdo se a ferramenta ativa for PAN."""
+        if self.model.active_tool != CadTool.PAN:
+            return
+
+        dpg = _get_dpg()
+        if not dpg or not dpg.does_item_exist(self.tag_drawlist):
+            return
+
+        if not dpg.is_item_hovered(self.tag_drawlist):
+            return
+
+        try:
+            dx = float(app_data[1])
+            dy = float(app_data[2])
+            self.model.camera.pan_screen_delta(dx * 0.1, dy * 0.1)
+            self.render()
+        except Exception:
+            pass
 
     def _set_tool(self, tool: CadTool) -> None:
         self.model.active_tool = tool
