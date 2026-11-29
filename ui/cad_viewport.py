@@ -437,7 +437,8 @@ class DearPyGuiCadViewport:
         if not dpg:
             return
 
-        with dpg.group(parent=parent):
+        group_kwargs = {"parent": parent} if parent is not None else {}
+        with dpg.group(**group_kwargs):
             # Barra de ferramentas rápida do CAD
             with dpg.group(horizontal=True):
                 dpg.add_button(label="[+] Zoom Extents", callback=lambda: self._on_zoom_extents_click())
