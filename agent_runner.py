@@ -13,24 +13,17 @@ TASKS_FILE = "TASKS.json"
 
 SYSTEM_INSTRUCTION = (
     "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia "
-    "(INCRA/SIGEF), CAD em Python e automação de CI/CD no GitHub Actions.\n\n"
+    "(INCRA/SIGEF) e CAD em Python.\n\n"
     "Para criar ou atualizar arquivos, use EXCLUSIVAMENTE blocos XML no formato abaixo:\n\n"
     "<file path=\"caminho/do/arquivo.py\">\n"
     "codigo python completo aqui\n"
     "</file>\n\n"
-    "Também use o mesmo formato para arquivos YAML, TXT, JSON, Markdown ou outros arquivos "
-    "de configuração. Exemplo:\n\n"
-    "<file path=\".github/workflows/ci.yml\">\n"
-    "conteudo yaml completo aqui\n"
-    "</file>\n\n"
     "Regras:\n"
-    "1. Você pode retornar múltiplos blocos <file path=\"...\"> na mesma resposta.\n"
-    "2. Nunca use placeholders como '# TODO' ou '...'. Escreva o conteúdo completo e funcional.\n"
-    "3. Não coloque ```python, ```yaml ou qualquer cerca Markdown dentro das tags <file>.\n"
-    "4. Para tarefas de CI/CD, não crie testes Python nem altere arquivos de código da aplicação.\n"
-    "5. Para tarefas de CI/CD, modifique apenas os arquivos explicitamente solicitados.\n"
-    "6. Preserve integralmente cron, concurrency, segredos, nomes de jobs, condições, "
-    "checkout, commit, pull --rebase, push, upload-artifact e action-gh-release."
+    "1. Você pode retornar múltiplos blocos <file path=\"...\"> na mesma resposta (código + testes).\n"
+    "2. Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional.\n"
+    "3. Não coloque ```python nem qualquer cerca Markdown dentro das tags <file>, apenas o conteúdo puro.\n"
+    "4. Nunca crie nem altere arquivos dentro de .github/ (workflows são mantidos manualmente).\n"
+    "5. Ao alterar um arquivo existente, retorne o arquivo COMPLETO, preservando tudo que já funciona."
 )
 
 
@@ -58,6 +51,14 @@ def get_project_context():
         with open("SPEC.md", "r", encoding="utf-8") as f:
             context.append(f"=== SPEC.md ===\n{f.read()}")
 
+    ref_path = "docs/REFERENCIA_CAD.md"
+    if os.path.exists(ref_path):
+        with open(ref_path, "r", encoding="utf-8") as f:
+            context.append(
+                f"=== {ref_path} (REFERENCIA DE COMPORTAMENTO, NAO COPIAR CODIGO) ===\n"
+                f"{f.read()}"
+            )
+
     for folder in ["core", "ui", "tests"]:
         if os.path.exists(folder):
             for fname in sorted(os.listdir(folder)):
@@ -70,25 +71,8 @@ def get_project_context():
         with open("main.py", "r", encoding="utf-8") as f:
             context.append(f"=== main.py ===\n{f.read()}")
 
-    workflows_dir = ".github/workflows"
-    if os.path.exists(workflows_dir):
-        for fname in sorted(os.listdir(workflows_dir)):
-            if fname.endswith((".yml", ".yaml")):
-                fpath = os.path.join(workflows_dir, fname)
-                with open(fpath, "r", encoding="utf-8") as f:
-                    context.append(f"=== {fpath} ===\n{f.read()}")
-
-    for fname in ["requirements.txt", "requirements-build.txt"]:
-        if os.path.exists(fname):
-            with open(fname, "r", encoding="utf-8") as f:
-                context.append(f"=== {fname} ===\n{f.read()}")
-
-        for ref in ["docs/REFERENCIA_CAD.md"]:
-        if os.path.exists(ref):
-            with open(ref, "r", encoding="utf-8") as f:
-                context.append(f"=== {ref} (REFERENCIA DE COMPORTAMENTO, NAO COPIAR CODIGO) ===\n{f.read()}")
-    
     return "\n\n".join(context)
+
 
 def parse_and_save_files(raw_text):
     pattern = re.compile(
@@ -130,6 +114,7 @@ def parse_and_save_files(raw_text):
         saved_any = True
 
     return saved_any
+
 
 def get_available_gemini_models(client):
     discovered = []
@@ -297,79 +282,7 @@ def call_ai_agents(prompt):
     return try_openrouter(prompt)
 
 
-def validate_ci_task():
-    errors = []
-
-    if not os.path.exists("requirements.txt"):
-        errors.append("Arquivo requirements.txt nao foi criado.")
-
-    if not os.path.exists("requirements-build.txt"):
-        errors.append("Arquivo requirements-build.txt nao foi criado.")
-
-    workflows = []
-
-    if os.path.exists(".github/workflows"):
-        workflows = [
-            os.path.join(".github/workflows", name)
-            for name in os.listdir(".github/workflows")
-            if name.endswith((".yml", ".yaml"))
-        ]
-
-    if not workflows:
-        errors.append("Nenhum workflow YAML encontrado em .github/workflows/.")
-        return False, "\n".join(errors)
-
-    for workflow in workflows:
-        result = subprocess.run(
-            [sys.executable, "-c", f"import yaml, sys; yaml.safe_load(open(r'{workflow}', encoding='utf-8'))"],
-            capture_output=True,
-            text=True
-        )
-
-        if result.returncode != 0:
-            errors.append(f"YAML invalido em {workflow}:\n{result.stderr}")
-            continue
-
-        with open(workflow, "r", encoding="utf-8") as file:
-            content = file.read()
-
-        if "astral-sh/setup-uv@v10.4.0" not in content:
-            errors.append(f"{workflow}: setup-uv nao esta usando v10.4.0.")
-
-        if "cache-dependency-glob: requirements.txt" not in content:
-            errors.append(f"{workflow}: cache-dependency-glob requirements.txt ausente.")
-
-        if "cache-dependency-glob: requirements-build.txt" not in content:
-            errors.append(f"{workflow}: cache-dependency-glob requirements-build.txt ausente.")
-
-        if "uv pip install -r requirements.txt" not in content:
-            errors.append(f"{workflow}: instalacao via requirements.txt ausente.")
-
-        if "uv pip install -r requirements-build.txt" not in content:
-            errors.append(f"{workflow}: instalacao via requirements-build.txt ausente.")
-
-        if "cron: '*/30 * * * *'" not in content:
-            errors.append(f"{workflow}: cron original foi alterado.")
-
-        if "GEMINI_API_KEY" not in content or "OPENROUTER_API_KEY" not in content:
-            errors.append(f"{workflow}: segredos originais foram removidos.")
-
-        if "actions/upload-artifact" not in content:
-            errors.append(f"{workflow}: upload-artifact foi removido.")
-
-        if "softprops/action-gh-release" not in content:
-            errors.append(f"{workflow}: action-gh-release foi removido.")
-
-    if errors:
-        return False, "\n".join(errors)
-
-    return True, "Validacao de CI concluida com sucesso."
-
-
 def run_validation(task_id):
-    if task_id == "TASK-14":
-        return validate_ci_task()
-
     has_core = (
         os.path.exists("core")
         and any(
@@ -442,24 +355,15 @@ def run_validation(task_id):
 
     return result.returncode == 0, result.stdout + "\n" + result.stderr
 
-def build_task_prompt(task):
-    if task["id"] == "TASK-14":
-        return (
-            "CONTEXTO ATUAL DO PROJETO:\n"
-            f"{get_project_context()}\n\n"
-            f"TAREFA ATUAL ({task['id']} - {task['title']}):\n"
-            f"{task['description']}\n\n"
-            "Atualize apenas os arquivos necessarios para concluir esta tarefa.\n"
-            "Use tags <file path=\"...\"> para criar ou substituir arquivos inteiros.\n"
-            "Nao crie testes Python.\n"
-            "Nao altere codigo Python da aplicacao.\n"
-            "Nao altere cron, segredos, nomes de jobs, upload-artifact ou action-gh-release.\n"
-            "Gere o requirements.txt, requirements-build.txt e o workflow YAML completo atualizado."
-            "Se existir docs/REFERENCIA_CAD.md, use-o apenas como referencia do comportamento esperado. "
-            "Implemente tudo de forma original em Python; a logica de comandos deve ficar em core/ "
-            "(sem importar dearpygui) e a interface em ui/ apenas chama o motor.\n"
-        )
 
+REFERENCE_RULE = (
+    "Se existir docs/REFERENCIA_CAD.md, use-o apenas como referencia do comportamento esperado. "
+    "Implemente tudo de forma original em Python; a logica de comandos deve ficar em core/ "
+    "(sem importar dearpygui) e a interface em ui/ apenas chama o motor.\n"
+)
+
+
+def build_task_prompt(task):
     if task["id"] == "TASK-15":
         return (
             "CONTEXTO ATUAL DO PROJETO:\n"
@@ -468,7 +372,7 @@ def build_task_prompt(task):
             f"{task['description']}\n\n"
             "Regras especificas desta tarefa:\n"
             "- Retorne os arquivos main.py e ui/cad_viewport.py COMPLETOS, substituindo os atuais.\n"
-            "- Retorne tambem ui/dialogs.py completo somente se precisar alterá-lo.\n"
+            "- Retorne tambem ui/dialogs.py completo somente se precisar altera-lo.\n"
             "- Nao altere nenhum arquivo em core/.\n"
             "- Nao mantenha nenhuma poligonal ou vertice de exemplo (M-01 a M-05) no codigo.\n"
             "- Preserve todas as funcionalidades, menus, snap, camadas e ferramentas existentes.\n"
@@ -480,6 +384,7 @@ def build_task_prompt(task):
         f"CONTEXTO ATUAL DO PROJETO:\n{get_project_context()}\n\n"
         f"TAREFA ATUAL ({task['id']} - {task['title']}):\n"
         f"{task['description']}\n\n"
+        f"{REFERENCE_RULE}"
         "Gere todos os arquivos necessarios usando tags <file path=\"...\"> "
         "para implementar esta tarefa e seus respectivos testes unitarios em tests/."
     )
@@ -523,9 +428,8 @@ def main():
             f"CONTEXTO ATUAL DO PROJETO:\n{get_project_context()}\n\n"
             f"ERRO NA VALIDACAO DA {current_task['id']}:\n{logs[-3000:]}\n\n"
             "Corrija apenas os arquivos necessarios usando tags <file path=\"...\">.\n"
-            "Nao altere arquivos nao relacionados a esta tarefa.\n"
-            "Nao use placeholders.\n"
-            "Para TASK-14, nao crie testes Python."
+            "Retorne cada arquivo alterado COMPLETO, sem placeholders.\n"
+            "Nao altere arquivos nao relacionados a esta tarefa."
         )
 
         call_ai_agents(fix_prompt)
