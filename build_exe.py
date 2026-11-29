@@ -1,49 +1,50 @@
-"""Script de automacao para empacotamento desktop do executavel TopoCad via PyInstaller."""
+"""Script de empacotamento e verificacao do executavel TopoCAD via PyInstaller."""
 
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
-def build():
-    """Executa a compilacao completa do executavel para Windows."""
-    print("=" * 70)
-    print("INICIANDO EMPACOTAMENTO DO SOFTWARE TOPOGRAFICO CAD COM PYINSTALLER")
-    print("=" * 70)
-
-    project_root = Path(__file__).parent.resolve()
-    spec_file = project_root / "topocad.spec"
+def run_build() -> int:
+    """Executa o empacotamento via PyInstaller utilizando topocad.spec."""
+    print("=== Iniciando empacotamento do Software Topográfico CAD ===")
+    root_dir = Path(__file__).parent.resolve()
+    spec_file = root_dir / "topocad.spec"
 
     if not spec_file.exists():
-        print(f"Erro: Arquivo spec nao encontrado em {spec_file}")
-        sys.exit(1)
+        print(f"Erro: Arquivo spec não encontrado em {spec_file}")
+        return 1
 
     cmd = [
         sys.executable,
         "-m",
         "PyInstaller",
-        "--clean",
         "--noconfirm",
+        "--clean",
         str(spec_file),
     ]
 
-    print(f"Comando de build: {' '.join(cmd)}")
-    result = subprocess.run(cmd, cwd=str(project_root))
+    print(f"Executando comando: {' '.join(cmd)}")
+    result = subprocess.run(cmd, cwd=str(root_dir))
 
     if result.returncode == 0:
-        dist_dir = project_root / "dist" / "TopoCad"
-        print("=" * 70)
-        print("COMPILACAO CONCLUIDA COM SUCESSO!")
-        print(f"Executavel gerado em: {dist_dir}")
-        print("=" * 70)
+        dist_dir = root_dir / "dist"
+        exe_file = dist_dir / ("TopoCAD.exe" if sys.platform == "win32" else "TopoCAD")
+        print("=" * 60)
+        print("Empacotamento concluído com sucesso!")
+        if exe_file.exists():
+            print(f"Executável gerado em: {exe_file} (Tamanho: {exe_file.stat().st_size / (1024*1024):.2f} MB)")
+        else:
+            print(f"Diretório de saída: {dist_dir}")
+        print("=" * 60)
     else:
-        print("ERRO NA COMPILACAO DO EXECUTAVEL.")
-        sys.exit(result.returncode)
+        print("Erro durante a compilação com PyInstaller.")
+
+    return result.returncode
 
 
 if __name__ == "__main__":
-    build()
+    sys.exit(run_build())

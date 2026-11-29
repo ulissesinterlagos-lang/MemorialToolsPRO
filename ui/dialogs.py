@@ -32,17 +32,7 @@ from core.sigef_ods import SigefProperty, SigefVertex, read_sigef_ods, write_sig
 from core.subdivision import subdivide_by_parallel_cut, subdivide_n_lots
 from core.traverse import TraversePrecisionClass, TraverseSetup, TraverseType, calculate_traverse
 from core.vector_io import export_cad_dxf, export_gis_vector, import_gis_vector
-from ui.cad_viewport import CadViewportModel
-
-
-def _get_dpg():
-    """Importacao lazy e verificacao segura de contexto DearPyGui."""
-    try:
-        import dearpygui.dearpygui as dpg
-        dpg.is_dearpygui_running()
-        return dpg
-    except Exception:
-        return None
+from ui.cad_viewport import CadViewportModel, _get_dpg, is_dpg_initialized, set_dpg_initialized
 
 
 class ImportPointsDialog:

@@ -3,7 +3,7 @@
 from pathlib import Path
 import pytest
 
-from ui.cad_viewport import CadViewportModel
+from ui.cad_viewport import CadViewportModel, is_dpg_initialized
 from ui.dialogs import (
     EarthworkDialog,
     ExportCadSheetDialog,
@@ -106,3 +106,17 @@ def test_traverse_dialog_initialization(viewport_model: CadViewportModel):
     dlg = TraverseDialog(viewport_model)
     assert dlg.model == viewport_model
     assert dlg.tag_window == "dlg_traverse"
+
+
+def test_dialogs_show_headless_safety(viewport_model: CadViewportModel):
+    """Garante que chamar .show() nos dialogs sem contexto DPG ativo nao cause crash."""
+    assert not is_dpg_initialized()
+
+    ImportPointsDialog(viewport_model).show()
+    MdtTerrainDialog(viewport_model).show()
+    EarthworkDialog(viewport_model).show()
+    TraverseDialog(viewport_model).show()
+    SubdivisionDialog(viewport_model).show()
+    MemorialDialog(viewport_model).show()
+    SigefDialog(viewport_model).show()
+    ExportCadSheetDialog(viewport_model).show()

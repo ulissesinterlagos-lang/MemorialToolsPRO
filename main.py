@@ -8,17 +8,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-
-def _get_dpg():
-    """Importacao lazy e verificacao segura de contexto DearPyGui."""
-    try:
-        import dearpygui.dearpygui as dpg
-        dpg.is_dearpygui_running()
-        return dpg
-    except Exception:
-        return None
-
-
 from core.drawing_layout import DrawingLayoutOptions, PaperSize, StampData, generate_cad_sheet
 from core.geodesy import format_dms, polygon_area_and_perimeter
 from core.importers_points import TopoPoint
@@ -29,6 +18,9 @@ from ui.cad_viewport import (
     CadViewportModel,
     DearPyGuiCadViewport,
     SnapMode,
+    _get_dpg,
+    is_dpg_initialized,
+    set_dpg_initialized,
 )
 from ui.dialogs import (
     EarthworkDialog,
@@ -99,6 +91,8 @@ class TopoCadApp:
             return
 
         dpg.create_context()
+        set_dpg_initialized(True)
+
         dpg.create_viewport(
             title="VitaCAD",
             width=1280,
@@ -117,6 +111,7 @@ class TopoCadApp:
                     dpg.add_separator()
                     dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: ExportCadSheetDialog(self.viewport_model).show())
                     dpg.add_menu_item(label="Exportar Planilha SIGEF (.ODS)...", callback=lambda: SigefDialog(self.viewport_model).show())
+                    dpg.add_separator()
                     dpg.add_menu_item(label="Sair", callback=lambda: dpg.destroy_context())
 
                 with dpg.menu(label="Topografia & Poligonais"):
@@ -215,6 +210,7 @@ class TopoCadApp:
         dpg.show_viewport()
         dpg.start_dearpygui()
         dpg.destroy_context()
+        set_dpg_initialized(False)
 
 
 def main() -> None:

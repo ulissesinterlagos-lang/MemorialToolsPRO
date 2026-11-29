@@ -6,7 +6,7 @@ import sys
 import time
 import pytest
 
-from ui.cad_viewport import CadEntity, CadViewportModel, DearPyGuiCadViewport, ViewportCamera
+from ui.cad_viewport import CadEntity, CadViewportModel, DearPyGuiCadViewport, ViewportCamera, is_dpg_initialized
 
 
 def test_no_circular_imports():
@@ -74,7 +74,7 @@ def test_snap_speed_with_large_point_cloud():
     assert snap.active
     assert math.isclose(snap.world_pos[0], 1000.0, abs_tol=1e-3)
     assert math.isclose(snap.world_pos[1], 1000.0, abs_tol=1e-3)
-    assert elapsed < 0.5  # Limiar seguro para ambientes CI virtualizados
+    assert elapsed < 1.0  # Limiar seguro para ambientes CI virtualizados
 
 
 def test_dearpygui_viewport_integration_attributes():

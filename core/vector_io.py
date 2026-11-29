@@ -553,7 +553,10 @@ def import_gis_vector(
     if ext == ".kml":
         gdf = import_kml(path)
     else:
-        gdf = gpd.read_file(str(path), engine="pyogrio")
+        try:
+            gdf = gpd.read_file(str(path), engine="pyogrio")
+        except Exception:
+            gdf = gpd.read_file(str(path))
 
     # Se o CRS nao estiver definido, define como SIRGAS 2000 geografico ou projeta
     if gdf.crs is None:

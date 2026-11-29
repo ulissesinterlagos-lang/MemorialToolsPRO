@@ -6,7 +6,7 @@ Fornece:
 3. Sistema de Snap magnetico em tempo real (Vertice, Ponto Final, Ponto Medio, Mais Proximo).
 4. Regua interativa com medicao de distancias horizontais, azimutes, diferencas de coordenadas e areas em tempo real.
 5. Gerenciamento estruturado de camadas (Layers) e entidades topograficas (Pontos, Linhas, Poligonos, Textos).
-6. Integracao completa com o canvas de desenho do DearPyGui.
+6. Integracao completa e segura com o canvas de desenho do DearPyGui.
 """
 
 from __future__ import annotations
@@ -24,12 +24,32 @@ from core.geodesy import (
 )
 from core.importers_points import TopoPoint
 
+# Controle seguro de ciclo de vida do contexto DearPyGui para evitar Access Violation em headless
+_dpg_initialized: bool = False
+
+
+def set_dpg_initialized(val: bool = True) -> None:
+    """Define se o contexto DearPyGui está inicializado e seguro para chamadas."""
+    global _dpg_initialized
+    _dpg_initialized = bool(val)
+
+
+def is_dpg_initialized() -> bool:
+    """Retorna True se o contexto DearPyGui está ativo e seguro."""
+    return _dpg_initialized
+
 
 def _get_dpg():
-    """Importacao lazy e verificacao segura de contexto DearPyGui."""
+    """Importacao lazy e verificacao segura de contexto DearPyGui.
+
+    Retorna o modulo dearpygui.dearpygui APENAS quando o contexto DearPyGui
+    tiver sido ativado explicitamente via set_dpg_initialized(True), evitando
+    falhas de segmentacao / Access Violation em ambientes de testes sem GUI.
+    """
+    if not _dpg_initialized:
+        return None
     try:
         import dearpygui.dearpygui as dpg
-        dpg.is_dearpygui_running()
         return dpg
     except Exception:
         return None
