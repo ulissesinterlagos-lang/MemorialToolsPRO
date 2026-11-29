@@ -36,7 +36,14 @@ SYSTEM_INSTRUCTION = (
 
 def load_tasks():
     with open(TASKS_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+        try:
+            return json.load(f)
+        except json.JSONDecodeError as error:
+            print(
+                f"ERRO: TASKS.json invalido na linha {error.lineno}, "
+                f"coluna {error.colno}: {error.msg}"
+            )
+            sys.exit(1)
 
 
 def save_tasks(tasks):
