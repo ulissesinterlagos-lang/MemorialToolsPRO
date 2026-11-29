@@ -15,7 +15,7 @@ concurrency:
 jobs:
   agentes-ia:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     outputs:
       houve_alteracao: ${{ steps.git_push.outputs.changed }}
       commit_sha: ${{ steps.git_push.outputs.sha }}
@@ -40,6 +40,7 @@ jobs:
 
       - name: Executar Ciclo dos Agentes de IA
         env:
+          PYTHONUNBUFFERED: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
