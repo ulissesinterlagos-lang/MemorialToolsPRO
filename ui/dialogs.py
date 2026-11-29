@@ -5,9 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-import dearpygui.dearpygui as dpg
-import geopandas as gpd
-
 from core.drawing_layout import (
     DrawingLayoutOptions,
     PaperSize,
@@ -38,6 +35,16 @@ from core.vector_io import export_cad_dxf, export_gis_vector, import_gis_vector
 from ui.cad_viewport import CadViewportModel
 
 
+def _get_dpg():
+    """Importacao lazy e verificacao segura de contexto DearPyGui."""
+    try:
+        import dearpygui.dearpygui as dpg
+        dpg.is_dearpygui_running()
+        return dpg
+    except Exception:
+        return None
+
+
 class ImportPointsDialog:
     """Dialogo assistente para importacao de pontos ASCII/CSV e cadernetas de campo."""
 
@@ -46,6 +53,10 @@ class ImportPointsDialog:
         self.tag_window = "dlg_import_points"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -66,10 +77,12 @@ class ImportPointsDialog:
                 dpg.add_button(label="Cancelar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _on_import_click(self) -> None:
-        f_path = Path(dpg.get_value("imp_file_path"))
-        fmt = dpg.get_value("imp_format_combo")
-        layer = dpg.get_value("imp_layer_name") or "VERTICES"
+        dpg = _get_dpg()
+        f_path_str = dpg.get_value("imp_file_path") if (dpg and dpg.does_item_exist("imp_file_path")) else ""
+        fmt = dpg.get_value("imp_format_combo") if (dpg and dpg.does_item_exist("imp_format_combo")) else "PNEZD (ASCII/CSV)"
+        layer = (dpg.get_value("imp_layer_name") if (dpg and dpg.does_item_exist("imp_layer_name")) else "VERTICES") or "VERTICES"
 
+        f_path = Path(f_path_str)
         if not f_path.exists():
             return
 
@@ -93,7 +106,8 @@ class ImportPointsDialog:
                 points = [pt]
 
             self._add_points_to_cad(points, layer_name=layer)
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -120,6 +134,10 @@ class MdtTerrainDialog:
         self.tag_window = "dlg_mdt_terrain"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -147,9 +165,10 @@ class MdtTerrainDialog:
         return pts
 
     def _on_generate_click(self) -> None:
-        interval = dpg.get_value("mdt_interval")
-        index_interval = dpg.get_value("mdt_index_interval")
-        max_edge = dpg.get_value("mdt_max_edge")
+        dpg = _get_dpg()
+        interval = dpg.get_value("mdt_interval") if (dpg and dpg.does_item_exist("mdt_interval")) else 1.0
+        index_interval = dpg.get_value("mdt_index_interval") if (dpg and dpg.does_item_exist("mdt_index_interval")) else 5.0
+        max_edge = dpg.get_value("mdt_max_edge") if (dpg and dpg.does_item_exist("mdt_max_edge")) else 50.0
 
         pts = self._get_viewport_points()
         try:
@@ -169,7 +188,8 @@ class MdtTerrainDialog:
                 for i in range(len(c.points) - 1):
                     self.model.add_line_entity(c.points[i], c.points[i + 1], layer_name=layer)
 
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -182,6 +202,10 @@ class EarthworkDialog:
         self.tag_window = "dlg_earthwork"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -197,7 +221,9 @@ class EarthworkDialog:
                 dpg.add_button(label="Fechar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _on_calculate_click(self) -> None:
-        plateau_z = dpg.get_value("ew_plateau_z")
+        dpg = _get_dpg()
+        plateau_z = dpg.get_value("ew_plateau_z") if (dpg and dpg.does_item_exist("ew_plateau_z")) else 100.0
+
         pts = []
         for ent in self.model.entities:
             if ent.geom_type in ("POINT", "POLYGON"):
@@ -212,9 +238,11 @@ class EarthworkDialog:
             dtm = DigitalTerrainModel(pts)
             res = calculate_volume_dtm_vs_plateau(dtm, plateau_elevation=plateau_z)
             txt = f"Corte: {res.cut_volume_m3:,.2f} m³\nAterro: {res.fill_volume_m3:,.2f} m³\nSaldo: {res.net_volume_m3:,.2f} m³"
-            dpg.set_value("ew_result_text", txt)
+            if dpg and dpg.does_item_exist("ew_result_text"):
+                dpg.set_value("ew_result_text", txt)
         except Exception as e:
-            dpg.set_value("ew_result_text", f"Erro no cálculo: {e}")
+            if dpg and dpg.does_item_exist("ew_result_text"):
+                dpg.set_value("ew_result_text", f"Erro no cálculo: {e}")
 
 
 class TraverseDialog:
@@ -225,6 +253,10 @@ class TraverseDialog:
         self.tag_window = "dlg_traverse"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -241,9 +273,10 @@ class TraverseDialog:
 
     def _on_calc_traverse(self) -> None:
         from core.traverse import StationObservation, AngleType
-        east = dpg.get_value("tr_east")
-        north = dpg.get_value("tr_north")
-        az = dpg.get_value("tr_az")
+        dpg = _get_dpg()
+        east = dpg.get_value("tr_east") if (dpg and dpg.does_item_exist("tr_east")) else 500000.0
+        north = dpg.get_value("tr_north") if (dpg and dpg.does_item_exist("tr_north")) else 8000000.0
+        az = dpg.get_value("tr_az") if (dpg and dpg.does_item_exist("tr_az")) else 90.0
 
         obs = [
             StationObservation("E1", 90.0, 100.0, angle_type=AngleType.INTERNAL),
@@ -265,7 +298,8 @@ class TraverseDialog:
             for st in res.adjusted_stations:
                 self.model.add_point_entity(st.easting, st.northing, st.elevation, layer_name="VERTICES", name=st.name)
             self.model.zoom_extents()
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -278,6 +312,10 @@ class SubdivisionDialog:
         self.tag_window = "dlg_subdivision"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -291,7 +329,9 @@ class SubdivisionDialog:
                 dpg.add_button(label="Fechar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _on_subdivide_click(self) -> None:
-        target_area = dpg.get_value("sub_target_area")
+        dpg = _get_dpg()
+        target_area = dpg.get_value("sub_target_area") if (dpg and dpg.does_item_exist("sub_target_area")) else 5000.0
+
         poly_pts = []
         for ent in self.model.entities:
             if ent.geom_type == "POLYGON":
@@ -306,7 +346,8 @@ class SubdivisionDialog:
             self.model.add_polygon_entity(list(res.lot.exterior.coords), layer_name="PERIMETRO", color_rgb=(0, 255, 255))
             self.model.add_polygon_entity(list(res.remainder.exterior.coords), layer_name="PERIMETRO", color_rgb=(255, 120, 0))
             self.model.zoom_extents()
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -319,6 +360,10 @@ class MemorialDialog:
         self.tag_window = "dlg_memorial"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -340,9 +385,13 @@ class MemorialDialog:
                 dpg.add_button(label="Fechar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _build_memorial_generator(self) -> MemorialGenerator:
+        dpg = _get_dpg()
+        imovel = dpg.get_value("mem_imovel") if (dpg and dpg.does_item_exist("mem_imovel")) else "Fazenda Santa Rita"
+        prop = dpg.get_value("mem_prop") if (dpg and dpg.does_item_exist("mem_prop")) else "Carlos Alberto"
+
         meta = MemorialMetadata(
-            imovel_nome=dpg.get_value("mem_imovel"),
-            proprietario_ou_requerente=dpg.get_value("mem_prop"),
+            imovel_nome=imovel or "Fazenda Santa Rita",
+            proprietario_ou_requerente=prop or "Carlos Alberto",
             municipio="Rio Verde",
             uf="GO",
             responsavel_tecnico="Eng. Agrimensor Carlos",
@@ -356,8 +405,10 @@ class MemorialDialog:
         return MemorialGenerator(meta, verts)
 
     def _on_generate_memorial(self) -> None:
-        std_str = dpg.get_value("mem_standard_combo")
-        f_path = Path(dpg.get_value("mem_filepath") or "memorial.docx")
+        dpg = _get_dpg()
+        std_str = dpg.get_value("mem_standard_combo") if (dpg and dpg.does_item_exist("mem_standard_combo")) else "INCRA / SIGEF"
+        f_path_val = dpg.get_value("mem_filepath") if (dpg and dpg.does_item_exist("mem_filepath")) else "memorial.docx"
+        f_path = Path(f_path_val or "memorial.docx")
 
         std_map = {
             "INCRA / SIGEF": MemorialStandard.INCRA_SIGEF,
@@ -373,7 +424,8 @@ class MemorialDialog:
                 gen.save_txt(std, f_path)
             else:
                 gen.save_docx(std, f_path)
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -388,6 +440,10 @@ class SigefDialog:
         self.vertices: list[SigefVertex] = []
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -402,7 +458,9 @@ class SigefDialog:
                 dpg.add_button(label="Fechar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _on_read_ods(self) -> None:
-        f_path = Path(dpg.get_value("sigef_file_path"))
+        dpg = _get_dpg()
+        f_path_val = dpg.get_value("sigef_file_path") if (dpg and dpg.does_item_exist("sigef_file_path")) else "sigef_imovel.ods"
+        f_path = Path(f_path_val)
         if not f_path.exists():
             return
         try:
@@ -412,12 +470,15 @@ class SigefDialog:
                 e, n = geodetic_to_utm(v.longitude, v.latitude, utm_zone=23)
                 self.model.add_point_entity(e[0], n[0], v.altitude, layer_name="VERTICES", name=v.code)
             self.model.zoom_extents()
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
     def _on_write_ods(self) -> None:
-        f_path = Path(dpg.get_value("sigef_file_path") or "sigef_imovel.ods")
+        dpg = _get_dpg()
+        f_path_val = dpg.get_value("sigef_file_path") if (dpg and dpg.does_item_exist("sigef_file_path")) else "sigef_imovel.ods"
+        f_path = Path(f_path_val)
         prop = SigefProperty(nome_imovel="Imóvel Exemplo", municipio="Goiânia", uf="GO")
         verts = [
             SigefVertex("ABC-M-0001", -49.25, -16.68, 750.0, 0.05, 0.05, 0.10, "PG7", "LA1", "Confrontante A"),
@@ -426,7 +487,8 @@ class SigefDialog:
         ]
         try:
             write_sigef_ods(prop, verts, f_path)
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass
 
@@ -439,6 +501,10 @@ class ExportCadSheetDialog:
         self.tag_window = "dlg_export_sheet"
 
     def show(self) -> None:
+        dpg = _get_dpg()
+        if not dpg:
+            return
+
         if dpg.does_item_exist(self.tag_window):
             dpg.delete_item(self.tag_window)
 
@@ -454,9 +520,11 @@ class ExportCadSheetDialog:
                 dpg.add_button(label="Fechar", callback=lambda: dpg.delete_item(self.tag_window))
 
     def _on_generate_sheet(self) -> None:
-        paper_str = dpg.get_value("sh_paper_size")
-        orient_str = dpg.get_value("sh_orientation")
-        f_path = Path(dpg.get_value("sh_filepath") or "prancha.dxf")
+        dpg = _get_dpg()
+        paper_str = dpg.get_value("sh_paper_size") if (dpg and dpg.does_item_exist("sh_paper_size")) else "A3"
+        orient_str = dpg.get_value("sh_orientation") if (dpg and dpg.does_item_exist("sh_orientation")) else "Paisagem"
+        f_path_val = dpg.get_value("sh_filepath") if (dpg and dpg.does_item_exist("sh_filepath")) else "prancha.dxf"
+        f_path = Path(f_path_val)
 
         paper_map = {"A0": PaperSize.A0, "A1": PaperSize.A1, "A2": PaperSize.A2, "A3": PaperSize.A3, "A4": PaperSize.A4}
         paper = paper_map.get(paper_str, PaperSize.A3)
@@ -480,6 +548,7 @@ class ExportCadSheetDialog:
             opts = DrawingLayoutOptions(paper_size=paper, orientation=orientation)
             stamp = StampData(imovel_nome="Gleba Cadastral", municipio="Goiânia", uf="GO")
             generate_cad_sheet(verts, f_path, options=opts, stamp_data=stamp)
-            dpg.delete_item(self.tag_window)
+            if dpg and dpg.does_item_exist(self.tag_window):
+                dpg.delete_item(self.tag_window)
         except Exception:
             pass

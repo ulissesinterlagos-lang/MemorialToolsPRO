@@ -5,12 +5,14 @@ import pytest
 
 from ui.cad_viewport import CadViewportModel
 from ui.dialogs import (
+    EarthworkDialog,
     ExportCadSheetDialog,
     ImportPointsDialog,
     MdtTerrainDialog,
     MemorialDialog,
     SigefDialog,
     SubdivisionDialog,
+    TraverseDialog,
 )
 
 
@@ -92,3 +94,15 @@ def test_export_cad_sheet_dialog_initialization(viewport_model: CadViewportModel
     dlg = ExportCadSheetDialog(viewport_model)
     assert dlg.model == viewport_model
     assert dlg.tag_window == "dlg_export_sheet"
+
+
+def test_earthwork_dialog_initialization(viewport_model: CadViewportModel):
+    dlg = EarthworkDialog(viewport_model)
+    assert dlg.model == viewport_model
+    assert dlg.tag_window == "dlg_earthwork"
+
+
+def test_traverse_dialog_initialization(viewport_model: CadViewportModel):
+    dlg = TraverseDialog(viewport_model)
+    assert dlg.model == viewport_model
+    assert dlg.tag_window == "dlg_traverse"

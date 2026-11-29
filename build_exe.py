@@ -1,26 +1,48 @@
-"""Script utilitario para compilacao do executavel Desktop via PyInstaller."""
+"""Script de automacao para empacotamento desktop do executavel TopoCad via PyInstaller."""
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
 def build():
-    spec_path = Path("topocad.spec")
-    if not spec_path.exists():
-        print("Erro: topocad.spec nao encontrado.")
+    """Executa a compilacao completa do executavel para Windows."""
+    print("=" * 70)
+    print("INICIANDO EMPACOTAMENTO DO SOFTWARE TOPOGRAFICO CAD COM PYINSTALLER")
+    print("=" * 70)
+
+    project_root = Path(__file__).parent.resolve()
+    spec_file = project_root / "topocad.spec"
+
+    if not spec_file.exists():
+        print(f"Erro: Arquivo spec nao encontrado em {spec_file}")
         sys.exit(1)
 
-    print("Iniciando compilacao do Software Topografico CAD via PyInstaller...")
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "topocad.spec"]
-    ret = subprocess.run(cmd)
-    if ret.returncode == 0:
-        print("Compilacao concluida com sucesso! Executavel gerado em dist/TopoCAD/TopoCAD.exe")
+    cmd = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--clean",
+        "--noconfirm",
+        str(spec_file),
+    ]
+
+    print(f"Comando de build: {' '.join(cmd)}")
+    result = subprocess.run(cmd, cwd=str(project_root))
+
+    if result.returncode == 0:
+        dist_dir = project_root / "dist" / "TopoCad"
+        print("=" * 70)
+        print("COMPILACAO CONCLUIDA COM SUCESSO!")
+        print(f"Executavel gerado em: {dist_dir}")
+        print("=" * 70)
     else:
-        print(f"Falha na compilacao (codigo {ret.returncode}).")
-        sys.exit(ret.returncode)
+        print("ERRO NA COMPILACAO DO EXECUTAVEL.")
+        sys.exit(result.returncode)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,6 @@ import ezdxf
 from ezdxf.enums import TextEntityAlignment
 import numpy as np
 from scipy.spatial import Delaunay
-from shapely.geometry import LineString, MultiLineString, Point, Polygon
 
 from core.importers_points import TopoPoint
 
@@ -101,6 +100,7 @@ class DigitalTerrainModel:
         self.vertices_xyz: np.ndarray = np.empty((0, 3), dtype=np.float64)
         self.triangles: np.ndarray = np.empty((0, 3), dtype=np.int32)
         self.delaunay: Delaunay | None = None
+        self.valid_simplex_indices: set[int] = set()
 
         self._build_tin()
 
@@ -149,7 +149,6 @@ class DigitalTerrainModel:
 
         # 3. Remove duplicatas espaciais no plano 2D com tolerancia de 1mm
         raw_arr = np.array(pts_list, dtype=np.float64)
-        # Ordena e elimina duplicatas de coordenadas (X, Y)
         rounded_xy = np.round(raw_arr[:, :2], decimals=3)
         _, unique_indices = np.unique(rounded_xy, axis=0, return_index=True)
         self.vertices_xyz = raw_arr[np.sort(unique_indices)]
@@ -165,7 +164,8 @@ class DigitalTerrainModel:
         # 4. Filtragem de arestas excessivamente longas (triangulos espurios na borda convexa)
         if self.max_edge_length is not None and self.max_edge_length > 0:
             valid_triangles = []
-            for tri in all_triangles:
+            valid_indices = set()
+            for idx, tri in enumerate(all_triangles):
                 p0 = coords_2d[tri[0]]
                 p1 = coords_2d[tri[1]]
                 p2 = coords_2d[tri[2]]
@@ -176,10 +176,13 @@ class DigitalTerrainModel:
 
                 if max(d01, d12, d20) <= self.max_edge_length:
                     valid_triangles.append(tri)
+                    valid_indices.add(idx)
 
             self.triangles = np.array(valid_triangles, dtype=np.int32) if valid_triangles else np.empty((0, 3), dtype=np.int32)
+            self.valid_simplex_indices = valid_indices
         else:
             self.triangles = all_triangles
+            self.valid_simplex_indices = set(range(len(all_triangles)))
 
     @property
     def num_vertices(self) -> int:
@@ -201,22 +204,30 @@ class DigitalTerrainModel:
             return None
 
         pt = np.array([float(x), float(y)], dtype=np.float64)
-        simplex_idx = self.delaunay.find_simplex(pt)
+        simplex_idx = int(self.delaunay.find_simplex(pt))
+
         if simplex_idx < 0:
+            # Fallback 1: snap em direcao ao centroide dos pontos para resolver imprecisao flutuante de borda
+            c_xy = np.mean(self.vertices_xyz[:, :2], axis=0)
+            vec = c_xy - pt
+            norm_v = np.linalg.norm(vec)
+            if norm_v > 1e-9:
+                pt_nudge = pt + (vec / norm_v) * 1e-6
+                simplex_idx = int(self.delaunay.find_simplex(pt_nudge))
+
+        if simplex_idx < 0:
+            # Fallback 2: verifica se o ponto coincide com algum vertice dentro de 1mm
+            dists = np.hypot(self.vertices_xyz[:, 0] - x, self.vertices_xyz[:, 1] - y)
+            min_idx = int(np.argmin(dists))
+            if dists[min_idx] <= 1e-3:
+                return float(self.vertices_xyz[min_idx, 2])
             return None
 
         # Verifica se o simplex encontrado pertence aos triangulos validos
-        simplex_verts = self.delaunay.simplices[simplex_idx]
-        # Se houve filtragem por max_edge_length, confirma se o triangulo esta mantido
-        if self.max_edge_length is not None:
-            is_valid_simplex = False
-            for tri in self.triangles:
-                if np.array_equal(tri, simplex_verts):
-                    is_valid_simplex = True
-                    break
-            if not is_valid_simplex:
-                return None
+        if self.max_edge_length is not None and simplex_idx not in self.valid_simplex_indices:
+            return None
 
+        simplex_verts = self.delaunay.simplices[simplex_idx]
         p0_idx, p1_idx, p2_idx = simplex_verts
         p0 = self.vertices_xyz[p0_idx]
         p1 = self.vertices_xyz[p1_idx]
@@ -229,14 +240,12 @@ class DigitalTerrainModel:
 
         denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
         if abs(denom) < 1e-12:
-            # Triangulo degenerado colinear
             return float((z0 + z1 + z2) / 3.0)
 
         w0 = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / denom
         w1 = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / denom
         w2 = 1.0 - w0 - w1
 
-        # Z interpolado no plano tridimensional
         z = w0 * z0 + w1 * z1 + w2 * z2
         return float(z)
 
@@ -245,10 +254,7 @@ class DigitalTerrainModel:
         grid_x: np.ndarray,
         grid_y: np.ndarray,
     ) -> np.ndarray:
-        """Interpola cotas Z em uma grade regular ou matriz de coordenadas X e Y.
-
-        Retorna matriz numpy com os Zs interpolados (np.nan para pontos fora do modelo).
-        """
+        """Interpola cotas Z em uma grade regular ou matriz de coordenadas X e Y."""
         x_flat = np.asarray(grid_x, dtype=np.float64).ravel()
         y_flat = np.asarray(grid_y, dtype=np.float64).ravel()
         z_out = np.full(x_flat.shape, np.nan, dtype=np.float64)
@@ -305,7 +311,6 @@ class DigitalTerrainModel:
             total_area_3d += area_3d
 
             # Declividade da face do triangulo em graus
-            # Vetor normal ao plano do triangulo: N = (Nx, Ny, Nz)
             norm_mag = np.linalg.norm(cross_prod)
             if norm_mag > 1e-9:
                 nz = abs(cross_prod[2]) / norm_mag
@@ -341,19 +346,7 @@ class DigitalTerrainModel:
         smooth: bool = True,
         smooth_iterations: int = 2,
     ) -> list[ContourLine]:
-        """Extrai curvas de nivel do MDT utilizando algoritmo de marching triangles.
-
-        Parameters:
-            interval: Equidistancia vertical para curvas intermediarias (m).
-            index_interval: Equidistancia vertical para curvas mestras (m). Se None, usa 5 * interval.
-            min_elevation: Cota minima para geracao. Se None, usa o menor Z do terreno.
-            max_elevation: Cota maxima para geracao. Se None, usa o maior Z do terreno.
-            smooth: Se True, aplica suavizacao vetorial de Chaikin nas curvas.
-            smooth_iterations: Quantidade de refinamentos de Chaikin.
-
-        Returns:
-            Lista de ContourLine com cotas e geometrias ordenadas e classificadas.
-        """
+        """Extrai curvas de nivel do MDT utilizando algoritmo de marching triangles."""
         if len(self.triangles) == 0:
             return []
 
@@ -366,7 +359,6 @@ class DigitalTerrainModel:
 
         idx_interval = index_interval if (index_interval is not None and index_interval > 0.0) else (interval * 5.0)
 
-        # Determina os niveis exatos de curvas de nivel
         start_level = math.ceil(z_min / interval) * interval
         end_level = math.floor(z_max / interval) * interval
 
@@ -383,10 +375,8 @@ class DigitalTerrainModel:
             if not segments:
                 continue
 
-            # Encadeia os segmentos desordenados em polilinhas continuas
             polylines = self._chain_segments(segments)
 
-            # Classifica se e curva mestra
             rem = abs(round(z_level % idx_interval, 4))
             is_index = math.isclose(rem, 0.0, abs_tol=1e-3) or math.isclose(rem, idx_interval, abs_tol=1e-3)
 
@@ -429,13 +419,11 @@ class DigitalTerrainModel:
             if z_level < min_z or z_level > max_z:
                 continue
 
-            # Verifica intersecao nas 3 arestas: (v0-v1), (v1-v2), (v2-v0)
             pts_intersect: list[tuple[float, float, float]] = []
 
             for p_a, p_b in ((v0, v1), (v1, v2), (v2, v0)):
                 za, zb = p_a[2], p_b[2]
                 if abs(za - zb) < 1e-9:
-                    # Aresta horizontal no mesmo nivel
                     if math.isclose(za, z_level, abs_tol=1e-5):
                         pts_intersect.append((p_a[0], p_a[1], z_level))
                         pts_intersect.append((p_b[0], p_b[1], z_level))
@@ -447,7 +435,6 @@ class DigitalTerrainModel:
                     iy = p_a[1] + t * (p_b[1] - p_a[1])
                     pts_intersect.append((ix, iy, z_level))
 
-            # Elimina intersecoes redundantes na mesma aresta/vertice
             unique_pts: list[tuple[float, float, float]] = []
             for pt in pts_intersect:
                 if not any(math.hypot(pt[0] - u[0], pt[1] - u[1]) < 1e-4 for u in unique_pts):
@@ -467,7 +454,6 @@ class DigitalTerrainModel:
         if not segments:
             return []
 
-        # Tabela de adjacencia com chave baseada em coordenadas quantizadas
         def _pt_key(pt: tuple[float, float, float]) -> tuple[int, int]:
             return (int(round(pt[0] / tolerance)), int(round(pt[1] / tolerance)))
 
@@ -484,7 +470,6 @@ class DigitalTerrainModel:
         used_edges = set()
         polylines: list[list[tuple[float, float, float]]] = []
 
-        # 1. Primeiro encadeia a partir de pontas soltas (grau 1 - polilinhas abertas)
         endpoint_keys = [k for k, neighbors in adj.items() if len(neighbors) == 1]
 
         for start_k in endpoint_keys:
@@ -495,7 +480,6 @@ class DigitalTerrainModel:
                     continue
 
                 used_edges.add(e_idx)
-                # Reconstrói a ponta inicial exata do segmento
                 p1, p2 = edges[e_idx]
                 curr_pt = next_pt
                 poly = [p1 if _pt_key(p2) == _pt_key(next_pt) else p2, curr_pt]
@@ -516,7 +500,6 @@ class DigitalTerrainModel:
                 if len(poly) >= 2:
                     polylines.append(poly)
 
-        # 2. Encadeia curvas fechadas restantes (aneis fechados no meio do terreno)
         for e_idx, (p1, p2) in enumerate(edges):
             if e_idx in used_edges:
                 continue
@@ -567,16 +550,16 @@ class DigitalTerrainModel:
                     q = (0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1])
                     r = (0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1])
                     new_pts.extend([q, r])
-                new_pts.append(new_pts[0])  # Fecha o anel
+                new_pts.append(new_pts[0])
             else:
-                new_pts.append(current[0])  # Mantem a ponta aberta original
+                new_pts.append(current[0])
                 for i in range(n - 1):
                     p0 = current[i]
                     p1 = current[i + 1]
                     q = (0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1])
                     r = (0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1])
                     new_pts.extend([q, r])
-                new_pts.append(current[-1])  # Mantem o fim original
+                new_pts.append(current[-1])
 
             current = new_pts
 
@@ -591,14 +574,7 @@ class DigitalTerrainModel:
         contours: list[ContourLine] | None = None,
         options: DtmDxfExportOptions | None = None,
     ) -> None:
-        """Exporta o MDT e as curvas de nivel para arquivo CAD DXF com camadas padronizadas.
-
-        Camadas:
-          - CURVAS_MESTRAS: Curvas mestras (LWPOLYLINE com elevacao).
-          - CURVAS_INTERMEDIARIAS: Curvas intermediarias.
-          - MDT_TRIANGULOS: Faces 3D da malha do terreno (3DFACE).
-          - CURVAS_TEXTOS: Rotulos de cota ao longo das curvas mestras.
-        """
+        """Exporta o MDT e as curvas de nivel para arquivo CAD DXF com camadas padronizadas."""
         opts = options or DtmDxfExportOptions()
         path = Path(filepath)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -606,7 +582,6 @@ class DigitalTerrainModel:
         doc = ezdxf.new(opts.dxf_version)
         msp = doc.modelspace()
 
-        # Configura as camadas tecnicas
         layers_spec = {
             "CURVAS_MESTRAS": opts.color_index_contours,
             "CURVAS_INTERMEDIARIAS": opts.color_intermediate_contours,
@@ -617,16 +592,13 @@ class DigitalTerrainModel:
             if lay_name not in doc.layers:
                 doc.layers.add(name=lay_name, color=color)
 
-        # 1. Exporta faces tridimensionais (3DFACE) do MDT
         if opts.export_triangles and len(self.triangles) > 0:
             for tri in self.triangles:
                 p0 = tuple(self.vertices_xyz[tri[0]])
                 p1 = tuple(self.vertices_xyz[tri[1]])
                 p2 = tuple(self.vertices_xyz[tri[2]])
-                # Adiciona face 3D
                 msp.add_3dface([p0, p1, p2, p2], dxfattribs={"layer": "MDT_TRIANGULOS"})
 
-        # 2. Exporta Curvas de Nivel
         contour_list = contours if contours is not None else self.generate_contours()
 
         for c in contour_list:
@@ -638,7 +610,6 @@ class DigitalTerrainModel:
             layer_name = "CURVAS_MESTRAS" if c.is_index else "CURVAS_INTERMEDIARIAS"
             pts_2d = [(p[0], p[1]) for p in c.points]
 
-            # Adiciona LWPOLYLINE com elevacao Z definida
             pline = msp.add_lwpolyline(
                 pts_2d,
                 close=c.is_closed,
@@ -648,7 +619,6 @@ class DigitalTerrainModel:
                 },
             )
 
-            # Rotulacao de cota nas curvas mestras
             if c.is_index and opts.export_contour_labels and len(c.points) >= 2:
                 self._add_contour_labels(msp, c, opts)
 

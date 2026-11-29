@@ -32,7 +32,7 @@ from ezdxf.enums import TextEntityAlignment
 import geopandas as gpd
 import numpy as np
 import pyproj
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, mapping, shape
+from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, mapping, shape
 
 from core.geodesy import (
     EPSG_SIRGAS2000_GEOG,
@@ -644,6 +644,15 @@ def export_kml(
             coord_str = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in geom.coords])
             coords_el.text = coord_str
 
+        elif geom.geom_type == "MultiLineString":
+            mg_el = ET.SubElement(placemark, "MultiGeometry")
+            for line in geom.geoms:
+                line_el = ET.SubElement(mg_el, "LineString")
+                ET.SubElement(line_el, "tessellate").text = "1"
+                coords_el = ET.SubElement(line_el, "coordinates")
+                coord_str = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in line.coords])
+                coords_el.text = coord_str
+
         elif geom.geom_type == "Polygon":
             poly_el = ET.SubElement(placemark, "Polygon")
             ET.SubElement(poly_el, "tessellate").text = "1"
@@ -652,6 +661,27 @@ def export_kml(
             coords_el = ET.SubElement(ring_el, "coordinates")
             coord_str = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in geom.exterior.coords])
             coords_el.text = coord_str
+            for interior in geom.interiors:
+                inner_el = ET.SubElement(poly_el, "innerBoundaryIs")
+                ring_in = ET.SubElement(inner_el, "LinearRing")
+                coords_in = ET.SubElement(ring_in, "coordinates")
+                coords_in.text = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in interior.coords])
+
+        elif geom.geom_type == "MultiPolygon":
+            mg_el = ET.SubElement(placemark, "MultiGeometry")
+            for poly in geom.geoms:
+                poly_el = ET.SubElement(mg_el, "Polygon")
+                ET.SubElement(poly_el, "tessellate").text = "1"
+                outer_el = ET.SubElement(poly_el, "outerBoundaryIs")
+                ring_el = ET.SubElement(outer_el, "LinearRing")
+                coords_el = ET.SubElement(ring_el, "coordinates")
+                coord_str = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in poly.exterior.coords])
+                coords_el.text = coord_str
+                for interior in poly.interiors:
+                    inner_el = ET.SubElement(poly_el, "innerBoundaryIs")
+                    ring_in = ET.SubElement(inner_el, "LinearRing")
+                    coords_in = ET.SubElement(ring_in, "coordinates")
+                    coords_in.text = " ".join([f"{x:.8f},{y:.8f},0.0" for x, y in interior.coords])
 
     tree = ET.ElementTree(kml)
     ET.indent(tree, space="  ", level=0)
@@ -716,31 +746,58 @@ def import_kml(filepath: str | Path) -> gpd.GeoDataFrame:
         if geom is None:
             ls_nodes = _find_all(pm, "LineString")
             if ls_nodes:
-                coord_nodes = _find_all(ls_nodes[0], "coordinates")
-                if coord_nodes and coord_nodes[0].text:
-                    coord_tuples = []
-                    for token in coord_nodes[0].text.strip().split():
-                        p_parts = token.split(",")
-                        if len(p_parts) >= 2:
-                            coord_tuples.append((float(p_parts[0]), float(p_parts[1])))
-                    if len(coord_tuples) >= 2:
-                        geom = LineString(coord_tuples)
-
-        # Polygon
-        if geom is None:
-            poly_nodes = _find_all(pm, "Polygon")
-            if poly_nodes:
-                ring_nodes = _find_all(poly_nodes[0], "LinearRing")
-                if ring_nodes:
-                    coord_nodes = _find_all(ring_nodes[0], "coordinates")
+                lines = []
+                for l_node in ls_nodes:
+                    coord_nodes = _find_all(l_node, "coordinates")
                     if coord_nodes and coord_nodes[0].text:
                         coord_tuples = []
                         for token in coord_nodes[0].text.strip().split():
                             p_parts = token.split(",")
                             if len(p_parts) >= 2:
                                 coord_tuples.append((float(p_parts[0]), float(p_parts[1])))
-                        if len(coord_tuples) >= 3:
-                            geom = Polygon(coord_tuples)
+                        if len(coord_tuples) >= 2:
+                            lines.append(LineString(coord_tuples))
+                if len(lines) == 1:
+                    geom = lines[0]
+                elif len(lines) > 1:
+                    geom = MultiLineString(lines)
+
+        # Polygon
+        if geom is None:
+            poly_nodes = _find_all(pm, "Polygon")
+            if poly_nodes:
+                polys = []
+                for p_node in poly_nodes:
+                    outer_nodes = _find_all(p_node, "outerBoundaryIs")
+                    ring_nodes = _find_all(outer_nodes[0], "LinearRing") if outer_nodes else _find_all(p_node, "LinearRing")
+                    if ring_nodes:
+                        coord_nodes = _find_all(ring_nodes[0], "coordinates")
+                        if coord_nodes and coord_nodes[0].text:
+                            ext_tuples = []
+                            for token in coord_nodes[0].text.strip().split():
+                                p_parts = token.split(",")
+                                if len(p_parts) >= 2:
+                                    ext_tuples.append((float(p_parts[0]), float(p_parts[1])))
+                            if len(ext_tuples) >= 3:
+                                holes = []
+                                inner_nodes = _find_all(p_node, "innerBoundaryIs")
+                                for in_node in inner_nodes:
+                                    in_rings = _find_all(in_node, "LinearRing")
+                                    if in_rings:
+                                        in_coords = _find_all(in_rings[0], "coordinates")
+                                        if in_coords and in_coords[0].text:
+                                            hole_tuples = []
+                                            for token in in_coords[0].text.strip().split():
+                                                p_parts = token.split(",")
+                                                if len(p_parts) >= 2:
+                                                    hole_tuples.append((float(p_parts[0]), float(p_parts[1])))
+                                            if len(hole_tuples) >= 3:
+                                                holes.append(hole_tuples)
+                                polys.append(Polygon(shell=ext_tuples, holes=holes if holes else None))
+                if len(polys) == 1:
+                    geom = polys[0]
+                elif len(polys) > 1:
+                    geom = MultiPolygon(polys)
 
         if geom is not None:
             records.append(rec)

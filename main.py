@@ -8,10 +8,16 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-try:
-    import dearpygui.dearpygui as dpg
-except ImportError:
-    dpg = None
+
+def _get_dpg():
+    """Importacao lazy e verificacao segura de contexto DearPyGui."""
+    try:
+        import dearpygui.dearpygui as dpg
+        dpg.is_dearpygui_running()
+        return dpg
+    except Exception:
+        return None
+
 
 from core.drawing_layout import DrawingLayoutOptions, PaperSize, StampData, generate_cad_sheet
 from core.geodesy import format_dms, polygon_area_and_perimeter
@@ -74,7 +80,9 @@ class TopoCadApp:
         # Adiciona vertices rotulados
         for idx, (x, y, z) in enumerate(demo_vertices):
             self.viewport_model.add_point_entity(
-                x, y, z,
+                x,
+                y,
+                z,
                 layer_name="VERTICES",
                 name=f"M-0{idx + 1}",
                 color_rgb=(50, 255, 50),
@@ -85,8 +93,10 @@ class TopoCadApp:
 
     def setup_gui(self) -> None:
         """Cria e organiza todos os containers e menus da aplicacao."""
-        if dpg is None:
-            raise RuntimeError("DearPyGui nao esta instalado no ambiente.")
+        try:
+            import dearpygui.dearpygui as dpg
+        except ImportError:
+            return
 
         dpg.create_context()
         dpg.create_viewport(
@@ -148,7 +158,7 @@ class TopoCadApp:
                                 dpg.add_text(name)
                                 dpg.add_color_button(
                                     default_value=(*lay.color_rgb, 255),
-                                    no_alpha=True,                                   
+                                    no_alpha=True,
                                     width=24,
                                     height=18,
                                 )
@@ -198,7 +208,8 @@ class TopoCadApp:
 
     def run(self) -> None:
         """Inicia a execucao da interface grafica."""
-        if dpg is None:
+        dpg = _get_dpg()
+        if not dpg:
             print("Aviso: DearPyGui nao disponivel para execucao da GUI.")
             return
         dpg.show_viewport()
