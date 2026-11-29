@@ -81,6 +81,6 @@
   "id": "TASK-14",
   "status": "pending",
   "title": "Corrigir CI: cache do uv, dependências versionadas e build Windows",
-  "description": "Realizar manutenção determinística do GitHub Actions para eliminar o aviso de cache do setup-uv e centralizar as dependências em arquivos requirements. Criar requirements.txt e requirements-build.txt na raiz. Atualizar exclusivamente os workflows localizados em .github/workflows/*.yml. Não modificar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou publicação de release."
+  "description": "Criar requirements.txt e requirements-build.txt na raiz do repositório. Atualizar exclusivamente os arquivos YAML localizados em .github/workflows/ para usar astral-sh/setup-uv@v10.4.0 com cache habilitado. No job agentes-ia, usar cache-dependency-glob: requirements.txt. No job compilar-windows, usar cache-dependency-glob: requirements-build.txt. Substituir as listas manuais de pacotes por uv pip install -r requirements.txt e uv pip install -r requirements-build.txt, respectivamente. Não alterar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou action-gh-release. Não criar testes Python para esta tarefa."
 }
 ]
