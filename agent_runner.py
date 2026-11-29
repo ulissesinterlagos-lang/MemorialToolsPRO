@@ -378,7 +378,12 @@ def run_validation(task_id):
         and any(file.startswith("test_") for file in os.listdir("tests"))
     )
 
-    if task_id in ["TASK-11", "TASK-12", "TASK-15"]:
+    ui_tests = {
+        "TASK-15": "tests/test_startup_state.py",
+        "TASK-18": "tests/test_ui_bindings.py",
+    }
+
+    if task_id in ["TASK-11", "TASK-12", "TASK-15", "TASK-18"]:
         if not has_ui:
             return False, "Erro: main.py ou pasta ui/ nao foram criados."
 
@@ -406,11 +411,13 @@ def run_validation(task_id):
                             "Remova a poligonal de demonstracao da inicializacao."
                         )
 
-            if not os.path.exists("tests/test_startup_state.py"):
-                return False, "Erro: tests/test_startup_state.py nao foi criado."
+        if task_id in ui_tests:
+            test_file = ui_tests[task_id]
+            if not os.path.exists(test_file):
+                return False, f"Erro: {test_file} nao foi criado."
 
             result = subprocess.run(
-                ["pytest", "tests/test_startup_state.py", "-v"],
+                ["pytest", test_file, "-v"],
                 capture_output=True,
                 text=True
             )
@@ -428,7 +435,6 @@ def run_validation(task_id):
     )
 
     return result.returncode == 0, result.stdout + "\n" + result.stderr
-
 
 def build_task_prompt(task):
     if task["id"] == "TASK-14":
