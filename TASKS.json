@@ -97,7 +97,7 @@
   },
   {
     "id": "TASK-17",
-    "status": "pending",
+    "status": "done",
     "title": "Edicao e precisao no motor: MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM, EXTEND, OSNAP, ORTHO",
     "description": "Estender core/cad_engine.py e core/cad_model.py conforme docs/REFERENCIA_CAD.md (comportamento apenas, sem copiar codigo). Implementar selecao por clique, janela e captura; comandos MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM, EXTEND, FILLET e EXPLODE usando shapely/numpy quando util; modulo core/snap.py com object snap endpoint, midpoint, center, node, quadrant, intersection, perpendicular e nearest, devolvendo ponto e tipo; modos ORTHO e POLAR com angulo configuravel e GRID snap. Incluir tests/test_cad_edit.py e tests/test_snap.py."
   },
