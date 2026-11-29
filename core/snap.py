@@ -1,6 +1,6 @@
 """Motor de Object Snap (OSNAP) para o sistema CAD.
 
-Calcula a atração magnética para entidades geométricas (Endpoint, Midpoint, Center, Node, Intersection, Perpendicular, Nearest).
+Calcula a atracao magnetica para entidades geometricas (Endpoint, Midpoint, Center, Node, Intersection, Nearest).
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
-from core.cad_model import CadEntity, LineEntity, PolylineEntity, CircleEntity, PointEntity
+from core.cad_model import CadEntity, CircleEntity, LineEntity, PointEntity, PolylineEntity
 
 
 @dataclass
@@ -27,7 +27,7 @@ def get_snaps(
     entities: Sequence[CadEntity],
     tolerance: float = 1.0,
 ) -> list[SnapPoint]:
-    """Calcula todos os pontos de snap possíveis para a posição do cursor."""
+    """Calcula todos os pontos de snap possiveis para a posicao do cursor."""
     snaps: list[SnapPoint] = []
     cx, cy = cursor_pos
 
@@ -54,13 +54,28 @@ def get_snaps(
 
             # Midpoint
             for i in range(len(pts) - 1):
-                p1, p2 = pts[i], pts[i+1]
-                mid = ((p1[0]+p2[0])/2, (p1[1]+p2[1])/2, (p1[2]+p2[2])/2)
+                p1, p2 = pts[i], pts[i + 1]
+                mid = ((p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0, (p1[2] + p2[2]) / 2.0)
                 dist = math.hypot(mid[0] - cx, mid[1] - cy)
                 if dist <= tolerance:
                     snaps.append(SnapPoint(mid[0], mid[1], mid[2], "MIDPOINT", ent.entity_id, dist))
 
-        # 3. Snap de Centro
+            # Nearest no segmento
+            for i in range(len(pts) - 1):
+                p1, p2 = pts[i], pts[i + 1]
+                dx = p2[0] - p1[0]
+                dy = p2[1] - p1[1]
+                length_sq = dx * dx + dy * dy
+                if length_sq > 1e-9:
+                    t = max(0.0, min(1.0, ((cx - p1[0]) * dx + (cy - p1[1]) * dy) / length_sq))
+                    near_x = p1[0] + t * dx
+                    near_y = p1[1] + t * dy
+                    near_z = p1[2] + t * (p2[2] - p1[2])
+                    dist = math.hypot(near_x - cx, near_y - cy)
+                    if dist <= tolerance:
+                        snaps.append(SnapPoint(near_x, near_y, near_z, "NEAREST", ent.entity_id, dist))
+
+        # 3. Snap de Centro em Circulo
         elif isinstance(ent, CircleEntity):
             dist = math.hypot(ent.center[0] - cx, ent.center[1] - cy)
             if dist <= tolerance:

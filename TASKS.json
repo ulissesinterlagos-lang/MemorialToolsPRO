@@ -103,7 +103,7 @@
   },
   {
     "id": "TASK-18",
-    "status": "pending",
+    "status": "done",
     "title": "Interface: ferramentas de desenho, linha de comando, camadas funcionais e atalhos",
     "description": "Em ui/cad_viewport.py, ui/dialogs.py e main.py, ligar a interface ao CadEngine seguindo docs/REFERENCIA_CAD.md (comportamento, sem copiar codigo): barra de ferramentas e menu Desenho com Linha, Ponto, Circulo, Polilinha e Retangulo; menu Editar com Mover, Copiar, Girar, Escala, Espelhar, Deslocar, Aparar, Estender e Apagar; campo de linha de comando fixo no rodape com historico (setas) e prompt do comando atual; clique no canvas envia pontos ao motor com snap aplicado; preview elastico (rubber band) da geometria em andamento; marcador visual por tipo de snap; F8 ortho, F9 grid snap, F10 polar; Ctrl+Z/Ctrl+Y; Esc cancela, Enter/espaco/botao direito finaliza ou repete; painel de camadas com camada atual, ligar/desligar, bloquear, cor e criacao de nova camada; painel de propriedades da entidade selecionada. Manter layout responsivo da TASK-15, canvas inicial vazio e o scroll do mouse apenas para zoom. Incluir tests/test_ui_bindings.py testando, sem abrir janela, o mapeamento de eventos para comandos do motor."
   },

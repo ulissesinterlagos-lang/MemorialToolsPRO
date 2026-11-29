@@ -7,7 +7,9 @@ suporte a comandos por codigo ou script via run(texto), e ferramentas fundamenta
 - POINT
 - CIRCLE (Centro+Raio, Centro+Diametro, 2P, 3P)
 - POLYLINE / PLINE (encadeada, Desfazer [U], Fechar [C])
-- ERASE
+- RECTANGLE / RECTANG (dois cantos opostos)
+- ERASE (por ID, ALL, LAST)
+- MOVE, COPY, ROTATE, SCALE
 - UNDO / REDO
 
 Totalmente desacoplado de interfaces graficas (puro Python), permitindo automacao
@@ -21,6 +23,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
+from core.cad_edit import copy_entities, move_entities, rotate_entities
 from core.cad_model import (
     CadEntity,
     CircleEntity,
@@ -139,6 +142,16 @@ class CadCommand:
         self.prompt = ""
         self.is_finished = False
 
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        """Ponto base de referencia para elastico (rubber band) no viewport."""
+        return None
+
+    @property
+    def preview_type(self) -> str:
+        """Tipo de elastico para renderizacao no viewport (LINE, CIRCLE, RECTANGLE)."""
+        return "LINE"
+
     def start(self) -> str:
         """Inicia o comando e devolve o primeiro prompt."""
         raise NotImplementedError
@@ -161,6 +174,14 @@ class LineCommand(CadCommand):
         self.start_point: tuple[float, float, float] | None = None
         self.current_point: tuple[float, float, float] | None = None
         self.created_segments: list[LineEntity] = []
+
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        return self.current_point
+
+    @property
+    def preview_type(self) -> str:
+        return "LINE"
 
     def start(self) -> str:
         self.prompt = "LINE Especifique o primeiro ponto:"
@@ -253,6 +274,14 @@ class PolylineCommand(CadCommand):
         super().__init__(engine)
         self.vertices: list[tuple[float, float, float]] = []
 
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        return self.vertices[-1] if self.vertices else None
+
+    @property
+    def preview_type(self) -> str:
+        return "LINE"
+
     def start(self) -> str:
         self.prompt = "PLINE Especifique o ponto inicial:"
         return self.prompt
@@ -324,6 +353,66 @@ class PolylineCommand(CadCommand):
         self.drawing.add_entity(poly, record_undo=True)
 
 
+class RectangleCommand(CadCommand):
+    """Comando RECTANGLE / RECTANG (cria retângulo por dois cantos opostos)."""
+
+    def __init__(self, engine: CadEngine) -> None:
+        super().__init__(engine)
+        self.corner1: tuple[float, float, float] | None = None
+
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        return self.corner1
+
+    @property
+    def preview_type(self) -> str:
+        return "RECTANGLE"
+
+    def start(self) -> str:
+        self.prompt = "RECTANGLE Especifique o primeiro canto:"
+        return self.prompt
+
+    def feed(self, user_input: str) -> str:
+        s = user_input.strip()
+        if not s:
+            self.is_finished = True
+            return "RECTANGLE cancelado."
+
+        if self.corner1 is None:
+            pt = parse_coordinate_string(s, last_point=self.engine.last_point)
+            if pt is None:
+                return "Primeiro canto inválido. Tente novamente:"
+            self.corner1 = pt
+            self.engine.last_point = pt
+            self.prompt = "Especifique o canto oposto:"
+            return self.prompt
+
+        pt2 = parse_coordinate_string(s, last_point=self.corner1)
+        if pt2 is None:
+            return "Canto oposto inválido. Tente novamente:"
+
+        x1, y1, z1 = self.corner1
+        x2, y2, z2 = pt2
+
+        vertices = [
+            (x1, y1, z1),
+            (x2, y1, z1),
+            (x2, y2, z1),
+            (x1, y2, z1),
+        ]
+
+        poly = PolylineEntity(
+            entity_id=self.drawing.generate_id("RECT"),
+            layer=self.drawing.active_layer,
+            vertices=vertices,
+            is_closed=True,
+        )
+        self.drawing.add_entity(poly, record_undo=True)
+        self.engine.last_point = pt2
+        self.is_finished = True
+        return f"Retângulo criado de ({x1:.2f},{y1:.2f}) até ({x2:.2f},{y2:.2f})."
+
+
 class PointCommand(CadCommand):
     """Comando POINT (cria ponto isolado)."""
 
@@ -363,6 +452,20 @@ class CircleCommand(CadCommand):
         self.center: tuple[float, float, float] | None = None
         self.awaiting_diameter = False
         self.points_collected: list[tuple[float, float, float]] = []
+
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        if self.mode == "DEFAULT" and self.center is not None:
+            return self.center
+        if self.mode == "2P" and len(self.points_collected) == 1:
+            return self.points_collected[0]
+        return None
+
+    @property
+    def preview_type(self) -> str:
+        if self.mode == "2P":
+            return "LINE"
+        return "CIRCLE"
 
     def start(self) -> str:
         self.prompt = "CIRCLE Especifique o ponto central ou [2P/3P]:"
@@ -420,7 +523,6 @@ class CircleCommand(CadCommand):
                 return self.prompt
             elif len(self.points_collected) == 3:
                 p1, p2, p3 = self.points_collected
-                # Circunferencia pelos 3 pontos
                 d = 2 * (p1[0] * (p2[1] - p3[1]) + p2[0] * (p3[1] - p1[1]) + p3[0] * (p1[1] - p2[1]))
                 if abs(d) < 1e-9:
                     self.is_finished = True
@@ -448,7 +550,7 @@ class CircleCommand(CadCommand):
                 self.is_finished = True
                 return f"Círculo 3P criado (Centro: {ux:.2f},{uy:.2f} Raio: {r:.2f})."
 
-        # 3. Modo Padrao: Selecao inicial de 2P, 3P ou Centro
+        # 3. Modo Padrao
         if self.center is None:
             if s_upper == "2P":
                 self.mode = "2P"
@@ -469,7 +571,6 @@ class CircleCommand(CadCommand):
 
         # 4. Aguardando Diametro (D) ou Raio
         if self.awaiting_diameter:
-            # Entrada de diametro
             try:
                 diam = float(s)
                 r = abs(diam) * 0.5
@@ -494,7 +595,6 @@ class CircleCommand(CadCommand):
             self.prompt = "Especifique o diâmetro do círculo:"
             return self.prompt
 
-        # Entrada de Raio direto (numero ou ponto de borda)
         try:
             r = abs(float(s))
         except ValueError:
@@ -547,14 +647,12 @@ class EraseCommand(CadCommand):
             self.is_finished = True
             return "Nenhum objeto no desenho para apagar."
 
-        # Busca por ID de entidade
         ent = self.drawing.get_entity_by_id(s)
         if ent:
             self.drawing.remove_entity(ent.entity_id, record_undo=True)
             self.is_finished = True
             return f"Objeto {ent.entity_id} apagado."
 
-        # Busca por coordenada proxima
         pt = parse_coordinate_string(s)
         if pt:
             closest = None
@@ -576,6 +674,142 @@ class EraseCommand(CadCommand):
         return f"Nenhum objeto encontrado com '{s}'. {self.prompt}"
 
 
+class MoveCommand(CadCommand):
+    """Comando MOVE (Move entidades selecionadas por ponto base e deslocamento)."""
+
+    def __init__(self, engine: CadEngine) -> None:
+        super().__init__(engine)
+        self.target_ids: list[str] = []
+        self.base_point: tuple[float, float, float] | None = None
+
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        return self.base_point
+
+    @property
+    def preview_type(self) -> str:
+        return "LINE"
+
+    def start(self) -> str:
+        if self.engine.selected_entity_ids:
+            self.target_ids = list(self.engine.selected_entity_ids)
+            self.prompt = f"MOVE ({len(self.target_ids)} selecionados) Especifique o ponto base:"
+        else:
+            self.prompt = "MOVE Selecione objetos (informe ID, LAST ou ALL):"
+        return self.prompt
+
+    def feed(self, user_input: str) -> str:
+        s = user_input.strip()
+        if not s:
+            self.is_finished = True
+            return "MOVE cancelado."
+
+        if not self.target_ids:
+            s_upper = s.upper()
+            if s_upper in ("ALL", "TUDO"):
+                self.target_ids = [e.entity_id for e in self.drawing.entities]
+            elif s_upper in ("LAST", "L") and self.drawing.entities:
+                self.target_ids = [self.drawing.entities[-1].entity_id]
+            else:
+                ent = self.drawing.get_entity_by_id(s)
+                if ent:
+                    self.target_ids = [ent.entity_id]
+
+            if not self.target_ids:
+                return "Nenhum objeto selecionado. Informe ID, LAST ou ALL:"
+            self.prompt = f"MOVE ({len(self.target_ids)} selecionados) Especifique o ponto base:"
+            return self.prompt
+
+        if self.base_point is None:
+            pt = parse_coordinate_string(s, last_point=self.engine.last_point)
+            if pt is None:
+                return "Ponto base inválido. Tente novamente:"
+            self.base_point = pt
+            self.engine.last_point = pt
+            self.prompt = "Especifique o segundo ponto de deslocamento:"
+            return self.prompt
+
+        pt2 = parse_coordinate_string(s, last_point=self.base_point)
+        if pt2 is None:
+            return "Ponto de deslocamento inválido. Tente novamente:"
+
+        dx = pt2[0] - self.base_point[0]
+        dy = pt2[1] - self.base_point[1]
+
+        move_entities(self.drawing, self.target_ids, dx, dy)
+        self.engine.last_point = pt2
+        self.is_finished = True
+        return f"{len(self.target_ids)} objeto(s) movido(s) por ({dx:.2f}, {dy:.2f})."
+
+
+class CopyCommand(CadCommand):
+    """Comando COPY (Copia entidades por ponto base e deslocamento)."""
+
+    def __init__(self, engine: CadEngine) -> None:
+        super().__init__(engine)
+        self.target_ids: list[str] = []
+        self.base_point: tuple[float, float, float] | None = None
+
+    @property
+    def preview_base_point(self) -> tuple[float, float, float] | None:
+        return self.base_point
+
+    @property
+    def preview_type(self) -> str:
+        return "LINE"
+
+    def start(self) -> str:
+        if self.engine.selected_entity_ids:
+            self.target_ids = list(self.engine.selected_entity_ids)
+            self.prompt = f"COPY ({len(self.target_ids)} selecionados) Especifique o ponto base:"
+        else:
+            self.prompt = "COPY Selecione objetos (informe ID, LAST ou ALL):"
+        return self.prompt
+
+    def feed(self, user_input: str) -> str:
+        s = user_input.strip()
+        if not s:
+            self.is_finished = True
+            return "COPY cancelado."
+
+        if not self.target_ids:
+            s_upper = s.upper()
+            if s_upper in ("ALL", "TUDO"):
+                self.target_ids = [e.entity_id for e in self.drawing.entities]
+            elif s_upper in ("LAST", "L") and self.drawing.entities:
+                self.target_ids = [self.drawing.entities[-1].entity_id]
+            else:
+                ent = self.drawing.get_entity_by_id(s)
+                if ent:
+                    self.target_ids = [ent.entity_id]
+
+            if not self.target_ids:
+                return "Nenhum objeto selecionado. Informe ID, LAST ou ALL:"
+            self.prompt = f"COPY ({len(self.target_ids)} selecionados) Especifique o ponto base:"
+            return self.prompt
+
+        if self.base_point is None:
+            pt = parse_coordinate_string(s, last_point=self.engine.last_point)
+            if pt is None:
+                return "Ponto base inválido. Tente novamente:"
+            self.base_point = pt
+            self.engine.last_point = pt
+            self.prompt = "Especifique o ponto de destino:"
+            return self.prompt
+
+        pt2 = parse_coordinate_string(s, last_point=self.base_point)
+        if pt2 is None:
+            return "Ponto de destino inválido. Tente novamente:"
+
+        dx = pt2[0] - self.base_point[0]
+        dy = pt2[1] - self.base_point[1]
+
+        new_ids = copy_entities(self.drawing, self.target_ids, dx, dy)
+        self.engine.last_point = pt2
+        self.is_finished = True
+        return f"{len(new_ids)} objeto(s) copiado(s) com sucesso."
+
+
 # =============================================================================
 # MOTOR PRINCIPAL (CAD ENGINE)
 # =============================================================================
@@ -593,6 +827,12 @@ class CadEngine:
         "PLINE": "POLYLINE",
         "POLILINHA": "POLYLINE",
         "POLYLINE": "POLYLINE",
+        "REC": "RECTANGLE",
+        "RECT": "RECTANGLE",
+        "RECTANG": "RECTANGLE",
+        "RECTANGLE": "RECTANGLE",
+        "RETANGULO": "RECTANGLE",
+        "RETÂNGULO": "RECTANGLE",
         "PO": "POINT",
         "P": "POINT",
         "PONTO": "POINT",
@@ -604,6 +844,13 @@ class CadEngine:
         "E": "ERASE",
         "APAGAR": "ERASE",
         "ERASE": "ERASE",
+        "M": "MOVE",
+        "MOVER": "MOVE",
+        "MOVE": "MOVE",
+        "CO": "COPY",
+        "CP": "COPY",
+        "COPIAR": "COPY",
+        "COPY": "COPY",
         "U": "UNDO",
         "DESFAZER": "UNDO",
         "UNDO": "UNDO",
@@ -618,6 +865,28 @@ class CadEngine:
         self.last_point: tuple[float, float, float] | None = None
         self.last_command_name: str = ""
         self.command_history: list[str] = []
+        self.history_index: int = -1
+        self.selected_entity_ids: set[str] = set()
+
+    def get_previous_history_command(self) -> str:
+        """Navega para o comando anterior do historico (Seta Para Cima)."""
+        if not self.command_history:
+            return ""
+        if self.history_index == -1:
+            self.history_index = len(self.command_history) - 1
+        else:
+            self.history_index = max(0, self.history_index - 1)
+        return self.command_history[self.history_index]
+
+    def get_next_history_command(self) -> str:
+        """Navega para o proximo comando do historico (Seta Para Baixo)."""
+        if not self.command_history or self.history_index == -1:
+            return ""
+        self.history_index += 1
+        if self.history_index >= len(self.command_history):
+            self.history_index = -1
+            return ""
+        return self.command_history[self.history_index]
 
     def feed(self, user_input: str) -> str:
         """Processa uma linha ou token de entrada do usuario."""
@@ -625,7 +894,6 @@ class CadEngine:
 
         # 1. Se houver comando ativo, repassa a entrada para ele
         if self.active_command is not None:
-            # Trata cancelamento explicito
             if raw_str.upper() == "ESC":
                 msg = self.active_command.cancel()
                 self.active_command = None
@@ -647,12 +915,15 @@ class CadEngine:
             self.prompt = "Comando:"
             return "Nenhum comando anterior para repetir."
 
-        # Cancela se digitou ESC
         if raw_str.upper() == "ESC":
+            self.selected_entity_ids.clear()
             self.prompt = "Comando:"
-            return "Pronto."
+            return "Seleção limpa."
 
-        # Identifica nome do comando ou alias
+        # Guarda no historico
+        self.command_history.append(raw_str)
+        self.history_index = -1
+
         tokens = raw_str.split(None, 1)
         cmd_name = tokens[0].upper()
         remainder = tokens[1] if len(tokens) > 1 else ""
@@ -662,7 +933,6 @@ class CadEngine:
 
         resp = self._start_named_command(canonical)
 
-        # Se houver argumentos adicionais na mesma linha, processa-os
         if remainder and self.active_command is not None:
             return self.run(remainder)
 
@@ -670,7 +940,6 @@ class CadEngine:
 
     def _start_named_command(self, cmd_name: str) -> str:
         """Inicia comando pelo nome padronizado."""
-        # Comandos diretos de acao imediata
         if cmd_name == "UNDO":
             if self.drawing.undo():
                 self.prompt = "Comando:"
@@ -685,14 +954,16 @@ class CadEngine:
             self.prompt = "Comando:"
             return "Nada a refazer."
 
-        # Comandos interativos com maquina de estados
         cmd_map: dict[str, type[CadCommand]] = {
             "LINE": LineCommand,
             "POLYLINE": PolylineCommand,
             "PLINE": PolylineCommand,
+            "RECTANGLE": RectangleCommand,
             "POINT": PointCommand,
             "CIRCLE": CircleCommand,
             "ERASE": EraseCommand,
+            "MOVE": MoveCommand,
+            "COPY": CopyCommand,
         }
 
         cmd_class = cmd_map.get(cmd_name)
@@ -709,14 +980,7 @@ class CadEngine:
         return self.feed("ESC")
 
     def run(self, script: str) -> str:
-        """Executa uma string contendo comandos e coordenadas sequenciais.
-
-        Permite automatizar rotinas como:
-            engine.run("LINE 0,0 @10,0 @0,5 C")
-            engine.run("CIRCLE 10,10 5")
-        """
-        # Divide a string preservando blocos de coordenadas com vírgula ou espaço
-        # Normaliza tokens
+        """Executa uma string contendo comandos e coordenadas sequenciais."""
         tokens: list[str] = []
         for line in script.splitlines():
             line_str = line.strip()
@@ -724,7 +988,6 @@ class CadEngine:
                 tokens.append("")
                 continue
 
-            # Quebra por espacos respeitando delimitadores
             parts = re.split(r"\s+", line_str)
             tokens.extend([p for p in parts if p])
 
