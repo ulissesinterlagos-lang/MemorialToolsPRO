@@ -1,12 +1,12 @@
-"""Modulo da Viewport CAD 2D interativa e ferramentas essenciais de desenho e medicao.
+"""Módulo da Viewport CAD 2D interativa e ferramentas essenciais de desenho e medição.
 
 Fornece:
-1. Sistema de coordenadas e camera 2D com pan, zoom centrado no cursor e zoom extents.
-2. Renderizacao vetorial otimizada com Frustum Culling para descarte de entidades fora da visada.
-3. Sistema de Snap magnetico em tempo real (Vertice, Ponto Final, Ponto Medio, Mais Proximo).
-4. Regua interativa com medicao de distancias horizontais, azimutes, diferencas de coordenadas e areas em tempo real.
-5. Gerenciamento estruturado de camadas (Layers) e entidades topograficas (Pontos, Linhas, Poligonos, Textos).
-6. Integracao completa e segura com o canvas de desenho do DearPyGui com suporte a resize responsivo.
+1. Sistema de coordenadas e câmera 2D com pan, zoom centrado no cursor e zoom extents.
+2. Renderização vetorial otimizada com Frustum Culling para descarte de entidades fora da visada.
+3. Sistema de Snap magnético em tempo real (Vértice, Ponto Final, Ponto Médio, Mais Próximo).
+4. Régua interativa com medição de distâncias horizontais, azimutes, diferenças de coordenadas e áreas em tempo real.
+5. Gerenciamento estruturado de camadas (Layers) e entidades topográficas (Pontos, Linhas, Polígonos, Textos).
+6. Integração completa e segura com o canvas de desenho do DearPyGui com suporte a resize responsivo.
 """
 
 from __future__ import annotations
@@ -40,11 +40,11 @@ def is_dpg_initialized() -> bool:
 
 
 def _get_dpg():
-    """Importacao lazy e verificacao segura de contexto DearPyGui.
+    """Importação lazy e verificação segura de contexto DearPyGui.
 
-    Retorna o modulo dearpygui.dearpygui APENAS quando o contexto DearPyGui
+    Retorna o módulo dearpygui.dearpygui APENAS quando o contexto DearPyGui
     tiver sido ativado explicitamente via set_dpg_initialized(True), evitando
-    falhas de segmentacao / Access Violation em ambientes de testes sem GUI.
+    falhas de segmentação / Access Violation em ambientes de testes sem GUI.
     """
     if not _dpg_initialized:
         return None
@@ -128,7 +128,7 @@ class CadEntity:
 
 
 class ViewportCamera:
-    """Camera 2D responsavel pela transformacao entre espaco do modelo (Mundo) e coordenadas de tela (Pixels)."""
+    """Câmera 2D responsável pela transformação entre espaço do modelo (Mundo) e coordenadas de tela (Pixels)."""
 
     def __init__(
         self,
@@ -159,12 +159,12 @@ class ViewportCamera:
         return wx, wy
 
     def pan_screen_delta(self, dsx: float, dsy: float) -> None:
-        """Translada a camera com base no deslocamento do cursor em pixels."""
+        """Translada a câmera com base no deslocamento do cursor em pixels."""
         self.center_x -= dsx / self.scale
         self.center_y -= -dsy / self.scale
 
     def zoom_at_screen_pos(self, sx: float, sy: float, zoom_factor: float) -> None:
-        """Aplica zoom mantendo o ponto do mundo sob o cursor estavel."""
+        """Aplica zoom mantendo o ponto do mundo sob o cursor estável."""
         fixed_wx, fixed_wy = self.screen_to_world(sx, sy)
         self.scale = max(self.min_scale, min(self.max_scale, self.scale * zoom_factor))
         self.center_x = fixed_wx - (sx - self.width * 0.5) / self.scale
@@ -188,14 +188,14 @@ class ViewportCamera:
         self.scale = max(self.min_scale, min(self.max_scale, min(scale_x, scale_y)))
 
     def get_visible_world_bounds(self, margin_px: float = 20.0) -> tuple[float, float, float, float]:
-        """Retorna o envelope do mundo visivel na janela (min_x, min_y, max_x, max_y)."""
+        """Retorna o envelope do mundo visível na janela (min_x, min_y, max_x, max_y)."""
         w_min_x, w_max_y = self.screen_to_world(-margin_px, -margin_px)
         w_max_x, w_min_y = self.screen_to_world(self.width + margin_px, self.height + margin_px)
         return min(w_min_x, w_max_x), min(w_min_y, w_max_y), max(w_min_x, w_max_x), max(w_min_y, w_max_y)
 
 
 class CadViewportModel:
-    """Modelo de dados contendo entidades geometricas, camadas, selecao e motor de medicao."""
+    """Modelo de dados contendo entidades geométricas, camadas, seleção e motor de medição."""
 
     def __init__(self, width: float = 800.0, height: float = 600.0, snap_tolerance_px: float = 12.0):
         self.camera = ViewportCamera(viewport_width=width, viewport_height=height)
@@ -206,7 +206,7 @@ class CadViewportModel:
         self.entities: list[CadEntity] = []
         self._entity_counter = 0
 
-        # Estados de medicao e desenho interativo
+        # Estados de medição e desenho interativo
         self.active_ruler_points: list[tuple[float, float]] = []
         self.drawing_points: list[tuple[float, float]] = []
         self.current_snap = SnapResult()
@@ -215,7 +215,7 @@ class CadViewportModel:
         self._setup_default_layers()
 
     def _setup_default_layers(self) -> None:
-        """Cria as camadas tecnicas padroes de desenho."""
+        """Cria as camadas técnicas padrões de desenho."""
         defaults = [
             ("0", (255, 255, 255), 1.0),
             ("PERIMETRO", (255, 50, 50), 2.5),
@@ -299,7 +299,7 @@ class CadViewportModel:
         return ent
 
     def get_bounding_box(self) -> tuple[float, float, float, float] | None:
-        """Calcula a bounding box global considerando apenas entidades em camadas visiveis."""
+        """Calcula a bounding box global considerando apenas entidades em camadas visíveis."""
         min_x, min_y, max_x, max_y = float("inf"), float("inf"), float("-inf"), float("-inf")
         has_any = False
         for e in self.entities:
@@ -314,7 +314,7 @@ class CadViewportModel:
         return (min_x, min_y, max_x, max_y) if has_any else None
 
     def zoom_extents(self, margin_factor: float = 0.90) -> bool:
-        """Enquadra toda a geometria visivel no viewport. Se vazio, reseta a vista sem erro."""
+        """Enquadra toda a geometria visível no viewport. Se vazio, reseta a vista sem erro."""
         bbox = self.get_bounding_box()
         if not bbox:
             self.camera.center_x = 0.0
@@ -325,7 +325,7 @@ class CadViewportModel:
         return True
 
     def compute_snap(self, cursor_screen_x: float, cursor_screen_y: float) -> SnapResult:
-        """Calcula atracao magnetica a vertices, pontos medios e extremos."""
+        """Calcula atração magnética a vértices, pontos médios e extremos."""
         best_snap = SnapResult(distance_px=self.snap_tolerance_px + 1e-4)
         c_wx, c_wy = self.camera.screen_to_world(cursor_screen_x, cursor_screen_y)
         tol_world = self.snap_tolerance_px / self.camera.scale
@@ -338,7 +338,7 @@ class CadViewportModel:
             for name, lay in self.layers.items()
         }
 
-        # Frustum culling para snap: avalia apenas entidades proximas ao cursor
+        # Frustum culling para snap: avalia apenas entidades próximas ao cursor
         for ent in self.entities:
             if not visible_layers.get(ent.layer_name, True):
                 continue
@@ -393,7 +393,7 @@ class CadViewportModel:
         return best_snap
 
     def get_ruler_measurement(self, current_world_pos: tuple[float, float]) -> dict[str, Any]:
-        """Calcula valores de medicao da regua topografica em tempo real."""
+        """Calcula valores de medição da régua topográfica em tempo real."""
         res = {"mode": self.active_tool.value, "has_measurement": False}
 
         if self.active_tool == CadTool.RULER_DISTANCE_AZIMUTH and self.active_ruler_points:
@@ -423,7 +423,7 @@ class CadViewportModel:
 
 
 class DearPyGuiCadViewport:
-    """Implementacao do viewport CAD com renderizacao vetorial no canvas DearPyGui."""
+    """Implementação do viewport CAD com renderização vetorial no canvas DearPyGui."""
 
     def __init__(self, model: CadViewportModel):
         self.model = model
@@ -516,11 +516,9 @@ class DearPyGuiCadViewport:
         if not dpg.is_item_hovered(self.tag_drawlist):
             return
 
-        # app_data no mouse_drag_handler e (button, [dx, dy]) ou similar
         try:
             dx = float(app_data[1])
             dy = float(app_data[2])
-            # Desloca a camera em pixels
             self.model.camera.pan_screen_delta(dx * 0.1, dy * 0.1)
             self.render()
         except Exception:
@@ -572,7 +570,6 @@ class DearPyGuiCadViewport:
             return
 
         mx, my = dpg.get_mouse_pos()
-        # Converte para espaco local do drawlist
         if dpg.does_item_exist(self.tag_drawlist):
             dl_pos = dpg.get_item_pos(self.tag_drawlist)
             local_x = mx - dl_pos[0]
@@ -580,7 +577,6 @@ class DearPyGuiCadViewport:
         else:
             local_x, local_y = mx, my
 
-        # Snap magnético
         snap = self.model.compute_snap(local_x, local_y)
         if snap.active:
             w_pos = snap.world_pos
@@ -589,11 +585,9 @@ class DearPyGuiCadViewport:
 
         self.model.cursor_world_pos = w_pos
 
-        # Atualiza texto das coordenadas
         if dpg.does_item_exist(self.tag_status_coords):
             dpg.set_value(self.tag_status_coords, f"E: {w_pos[0]:,.3f} m  |  N: {w_pos[1]:,.3f} m")
 
-        # Se houver ferramenta de régua ativa, renderiza a medição em tempo real
         meas = self.model.get_ruler_measurement(w_pos)
         if meas["has_measurement"] and dpg.does_item_exist(self.tag_status_measure):
             if meas["mode"] == CadTool.RULER_DISTANCE_AZIMUTH.value:
@@ -657,7 +651,6 @@ class DearPyGuiCadViewport:
                 continue
 
             bb = ent.get_bbox()
-            # Descarte se fora da visada
             if bb and (bb[2] < w_min_x or bb[0] > w_max_x or bb[3] < w_min_y or bb[1] > w_max_y):
                 continue
 
@@ -706,7 +699,6 @@ class DearPyGuiCadViewport:
             snap_col = (0, 255, 255, 255)
 
             if stype == SnapMode.MIDPOINT:
-                # Triângulo para Midpoint
                 dpg.draw_triangle(
                     (ssx, ssy - 6),
                     (ssx - 6, ssy + 5),
@@ -716,7 +708,6 @@ class DearPyGuiCadViewport:
                     parent=self.tag_drawlist,
                 )
             else:
-                # Quadrado para Vértice / Endpoint
                 dpg.draw_rectangle(
                     (ssx - 5, ssy - 5),
                     (ssx + 5, ssy + 5),

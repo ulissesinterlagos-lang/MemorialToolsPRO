@@ -1,7 +1,7 @@
-"""Ponto de entrada oficial do Software Topografico CAD (VitaCAD).
+"""Ponto de entrada oficial do Software Topográfico CAD (VitaCAD).
 
-Construido com Python 3.11+, DearPyGui e modulos independentes em core/.
-Nenhum codigo matematico reside na interface grafica.
+Construído com Python 3.11+, DearPyGui e módulos independentes em core/.
+Nenhum código matemático reside na interface gráfica.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Ativacao de DPI Awareness no Windows antes de qualquer inicializacao de GUI
+# Ativação de DPI Awareness no Windows antes de qualquer inicialização de GUI
 try:
     import ctypes
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -43,14 +43,14 @@ from ui.dialogs import (
 
 
 class TopoCadApp:
-    """Gerenciador principal da aplicacao Desktop Topografica CAD (VitaCAD)."""
+    """Gerenciador principal da aplicação Desktop Topográfica CAD (VitaCAD)."""
 
     def __init__(self):
         # Inicializa o modelo de dados do CAD estritamente vazio (Estado inicial limpo - TASK-15)
         self.viewport_model = CadViewportModel(width=980.0, height=680.0)
         self.cad_view = DearPyGuiCadViewport(self.viewport_model)
 
-        # Instanciacao dos dialogos tecnicos integrados
+        # Instanciação dos diálogos técnicos integrados
         self.dlg_import_points = ImportPointsDialog(self.viewport_model)
         self.dlg_sigef = SigefDialog(self.viewport_model)
         self.dlg_memorial = MemorialDialog(self.viewport_model)
@@ -101,7 +101,7 @@ class TopoCadApp:
         self.cad_view.resize(canvas_w, canvas_h)
 
     def setup_gui(self) -> None:
-        """Cria e organiza todos os containers e menus da aplicacao com layout responsivo."""
+        """Cria e organiza todos os containers e menus da aplicação com layout responsivo."""
         try:
             import dearpygui.dearpygui as dpg
         except ImportError:
@@ -127,7 +127,7 @@ class TopoCadApp:
             no_scroll_with_mouse=True,
             no_collapse=True,
         ):
-            # 1. Barra Superior de Menus Tecnicos Integrados
+            # 1. Barra Superior de Menus Técnicos Integrados
             with dpg.menu_bar():
                 with dpg.menu(label="Arquivo"):
                     dpg.add_menu_item(label="Novo Projeto", callback=lambda: self._on_new_project())
@@ -156,7 +156,7 @@ class TopoCadApp:
 
             # 2. Layout Central Dividido: Painel Esquerdo + Viewport CAD
             with dpg.group(horizontal=True):
-                with dpg.child_window(width=260, tag="left_sidebar", no_scrollbar=True, no_scroll_with_mouse=True):
+                with dpg.child_window(tag="left_sidebar", width=260, no_scrollbar=True, no_scroll_with_mouse=True):
                     dpg.add_text("GERENCIADOR DE CAMADAS", color=(0, 220, 255))
                     dpg.add_separator()
 
@@ -228,7 +228,7 @@ class TopoCadApp:
     def run(self) -> None:
         dpg = _get_dpg()
         if not dpg:
-            print("Aviso: DearPyGui nao disponivel para execucao da GUI.")
+            print("Aviso: DearPyGui não disponível para execução da GUI.")
             return
         dpg.show_viewport()
         self.on_viewport_resize()

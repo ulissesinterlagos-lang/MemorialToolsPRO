@@ -1,7 +1,7 @@
-"""Testes unitarios para validar o estado inicial limpo do software CAD (TASK-15).
+"""Testes unitários para validar o estado inicial limpo do software CAD (TASK-15).
 
-Verifica se a aplicacao inicia sem poligonais, vertices ou entidades demonstrativas,
-garantindo que o canvas esteja totalmente vazio na inicializacao sem depender
+Verifica se a aplicação inicia sem poligonais, vértices ou entidades demonstrativas,
+garantindo que o canvas esteja totalmente vazio na inicialização sem depender
 da abertura de janelas DearPyGui.
 """
 
@@ -13,10 +13,10 @@ def test_initial_application_state_is_empty():
     """Valida que TopoCadApp inicia com modelo de dados totalmente vazio."""
     app = TopoCadApp()
 
-    # Nao deve conter nenhuma entidade de demonstracao (M-01 a M-05)
+    # Não deve conter nenhuma entidade de demonstração (M-01 a M-05)
     assert len(app.viewport_model.entities) == 0
 
-    # Nao deve conter pontos de medicao ativos
+    # Não deve conter pontos de medição ativos
     assert len(app.viewport_model.active_ruler_points) == 0
     assert len(app.viewport_model.drawing_points) == 0
 
@@ -25,21 +25,21 @@ def test_initial_application_state_is_empty():
 
 
 def test_zoom_extents_empty_canvas_safe_reset():
-    """Valida que chamar Zoom Extents em um canvas vazio reseta a vista com seguranca sem erro."""
+    """Valida que chamar Zoom Extents em um canvas vazio reseta a vista com segurança sem erro."""
     app = TopoCadApp()
 
-    # Deve retornar False indicando ausencia de entidades delimitadoras, sem lancar excecao
+    # Deve retornar False indicando ausência de entidades delimitadoras, sem lançar exceção
     result = app.viewport_model.zoom_extents()
     assert result is False
 
-    # A camera deve ter sido resetada para coordenadas padrao seguras
+    # A câmera deve ter sido resetada para coordenadas padrão seguras
     assert app.viewport_model.camera.center_x == 0.0
     assert app.viewport_model.camera.center_y == 0.0
     assert app.viewport_model.camera.scale > 0.0
 
 
 def test_new_project_clears_canvas():
-    """Valida que a funcao _on_new_project limpa o canvas e nao recarrega dados demonstrativos."""
+    """Valida que a função _on_new_project limpa o canvas e não recarrega dados demonstrativos."""
     app = TopoCadApp()
 
     # Adiciona dados manuais
