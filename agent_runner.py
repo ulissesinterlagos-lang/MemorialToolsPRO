@@ -9,7 +9,20 @@ from google import genai
 from google.genai import types
 from openai import OpenAI
 
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:
+    pass
+
 TASKS_FILE = "TASKS.json"
+JOB_BUDGET_SECONDS = 20 * 60
+START_TIME = time.time()
+GEMINI_TIMEOUT_MS = 180_000
+OPENROUTER_TIMEOUT_S = 180.0
+MAX_GEMINI_MODELS = 3
+MAX_OPENROUTER_MODELS = 4
+TEST_TIMEOUT_S = 300
 
 SYSTEM_INSTRUCTION = (
     "Você é um Engenheiro de Software Sênior especialista em Topografia, Geodésia "
@@ -23,8 +36,22 @@ SYSTEM_INSTRUCTION = (
     "2. Nunca use placeholders como '# TODO' ou '...'. Escreva o código completo e funcional.\n"
     "3. Não coloque ```python nem qualquer cerca Markdown dentro das tags <file>, apenas o conteúdo puro.\n"
     "4. Nunca crie nem altere arquivos dentro de .github/ (workflows são mantidos manualmente).\n"
-    "5. Ao alterar um arquivo existente, retorne o arquivo COMPLETO, preservando tudo que já funciona."
+    "5. Ao alterar um arquivo existente, retorne o arquivo COMPLETO, preservando tudo que já funciona.\n"
+    "6. Testes nunca devem abrir janelas, usar GUI real nem aguardar entrada do usuário; "
+    "devem terminar em poucos segundos.\n"
+    "7. NUNCA remova classes, funções, imports ou atributos que outros módulos ou testes usam. "
+    "Se uma refatoração for necessária, atualize todos os arquivos dependentes na mesma resposta.\n"
+    "8. Antes de alterar core/cad_model.py, verifique se ArcEntity, LineEntity, PointEntity e "
+    "outras entidades existentes continuam importáveis por core/__init__.py e pelos testes."
 )
+
+
+def time_left():
+    return JOB_BUDGET_SECONDS - (time.time() - START_TIME)
+
+
+def has_time(minimum=90):
+    return time_left() > minimum
 
 
 def load_tasks():
@@ -42,6 +69,34 @@ def load_tasks():
 def save_tasks(tasks):
     with open(TASKS_FILE, "w", encoding="utf-8") as f:
         json.dump(tasks, f, indent=2, ensure_ascii=False)
+
+
+def to_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
+
+
+def run_command(command, timeout=TEST_TIMEOUT_S):
+    timeout = int(min(timeout, max(60, time_left())))
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout
+        )
+        return result.returncode == 0, result.stdout + "\n" + result.stderr
+    except subprocess.TimeoutExpired as error:
+        partial = to_text(error.stdout) + "\n" + to_text(error.stderr)
+        return False, (
+            f"TIMEOUT: o comando {' '.join(command)} excedeu {timeout}s. "
+            "Provavel teste travado (janela GUI, loop infinito ou espera de entrada). "
+            "Corrija os testes para nao abrir janelas e terminar rapido.\n"
+            f"{partial[-1500:]}"
+        )
 
 
 def get_project_context():
@@ -116,6 +171,22 @@ def parse_and_save_files(raw_text):
     return saved_any
 
 
+def snapshot_files(paths):
+    backup = {}
+    for path in paths:
+        if os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                backup[path] = f.read()
+    return backup
+
+
+def restore_files(backup):
+    for path, content in backup.items():
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+    print(f"[ROLLBACK] {len(backup)} arquivo(s) restaurado(s) ao estado anterior.")
+
+
 def get_available_gemini_models(client):
     discovered = []
     banned = [
@@ -165,13 +236,22 @@ def try_gemini(prompt):
     if not api_key:
         return False
 
-    client = genai.Client(api_key=api_key,http_options=types.HttpOptions(timeout=180_000))
-    models = get_available_gemini_models(client)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS)
+    )
+    models = get_available_gemini_models(client)[:MAX_GEMINI_MODELS]
 
-    print(f"[Gemini] Modelos de texto/codigo filtrados: {models[:6]}")
+    print(f"[Gemini] Modelos de texto/codigo filtrados: {models}")
 
-    for model_name in models[:6]:
+    quota_exhausted = False
+
+    for model_name in models:
         for retry in range(2):
+            if not has_time():
+                print("[Gemini] Orcamento de tempo esgotado; abortando chamadas.")
+                return False
+
             try:
                 print(f"[Gemini] Chamando {model_name} (tentativa {retry + 1})...")
 
@@ -193,10 +273,17 @@ def try_gemini(prompt):
                 error_text = str(error)
                 print(f"[Gemini] Aviso em {model_name}: {error_text[:220]}")
 
-                if "503" in error_text or "429" in error_text:
+                if "429" in error_text:
+                    quota_exhausted = True
+                    time.sleep(5)
+                elif "503" in error_text or "504" in error_text:
                     time.sleep(8)
                 else:
                     time.sleep(2)
+
+        if quota_exhausted:
+            print("[Gemini] Cota esgotada; interrompendo Gemini e partindo para fallback.")
+            break
 
     return False
 
@@ -205,7 +292,7 @@ def get_free_openrouter_models():
     try:
         request = urllib.request.urlopen(
             "https://openrouter.ai/api/v1/models",
-        timeout=10,
+            timeout=10
         )
         payload = json.loads(request.read().decode("utf-8"))
 
@@ -227,7 +314,7 @@ def get_free_openrouter_models():
             )
         ]
 
-        return (preferred + free_ids)[:6]
+        return (preferred + free_ids)[:MAX_OPENROUTER_MODELS]
 
     except Exception as error:
         print(f"[OpenRouter] Nao foi possivel listar modelos: {error}")
@@ -244,12 +331,18 @@ def try_openrouter(prompt):
     client = OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=api_key,
+        timeout=OPENROUTER_TIMEOUT_S,
+        max_retries=0,
     )
 
     free_models = get_free_openrouter_models()
     print(f"[OpenRouter] Modelos gratuitos ativos: {free_models}")
 
     for model_name in free_models:
+        if not has_time():
+            print("[OpenRouter] Orcamento de tempo esgotado; abortando chamadas.")
+            return False
+
         try:
             print(f"[OpenRouter] Chamando fallback {model_name}...")
 
@@ -262,7 +355,7 @@ def try_openrouter(prompt):
                 temperature=0.2,
             )
 
-            content = response.choices[0].message.content
+            content = response.choices.message.content[0]
 
             if content and parse_and_save_files(content):
                 return True
@@ -277,6 +370,9 @@ def try_openrouter(prompt):
 def call_ai_agents(prompt):
     if try_gemini(prompt):
         return True
+
+    if not has_time():
+        return False
 
     print("Alternando para redundancia OpenRouter...")
     return try_openrouter(prompt)
@@ -313,13 +409,12 @@ def run_validation(task_id):
         ]
 
         for target in targets:
-            result = subprocess.run(
+            ok, output = run_command(
                 [sys.executable, "-m", "py_compile", target],
-                capture_output=True,
-                text=True
+                timeout=60
             )
-            if result.returncode != 0:
-                return False, f"Erro de sintaxe em {target}:\n{result.stdout}\n{result.stderr}"
+            if not ok:
+                return False, f"Erro de sintaxe em {target}:\n{output}"
 
         if task_id == "TASK-15":
             for target in targets:
@@ -335,25 +430,14 @@ def run_validation(task_id):
             if not os.path.exists(test_file):
                 return False, f"Erro: {test_file} nao foi criado."
 
-            result = subprocess.run(
-                ["pytest", test_file, "-v"],
-                capture_output=True,
-                text=True
-            )
-            return result.returncode == 0, result.stdout + "\n" + result.stderr
+            return run_command(["pytest", test_file, "-v", "-x"])
 
         return True, "Compilacao da interface concluida com sucesso."
 
     if not has_core or not has_tests:
         return False, "Erro: Arquivos de codigo em core/ ou testes em tests/ nao existem."
 
-    result = subprocess.run(
-        ["pytest", "-v"],
-        capture_output=True,
-        text=True
-    )
-
-    return result.returncode == 0, result.stdout + "\n" + result.stderr
+    return run_command(["pytest", "-v", "-x"])
 
 
 REFERENCE_RULE = (
@@ -403,6 +487,13 @@ def main():
 
     print(f"=== INICIANDO {current_task['id']}: {current_task['title']} ===")
 
+    watched = [
+        "core/cad_model.py", "core/cad_engine.py", "core/cad_io.py",
+        "core/cad_commands_topo.py", "core/importers_points.py",
+        "ui/cad_viewport.py", "ui/dialogs.py", "main.py"
+    ]
+    backup = snapshot_files(watched)
+
     prompt = build_task_prompt(current_task)
 
     if not call_ai_agents(prompt):
@@ -419,9 +510,13 @@ def main():
             save_tasks(tasks)
             sys.exit(0)
 
+        if attempt == 2 or not has_time(120):
+            restore_files(backup)
+            break
+
         print(
             f"Validacao falhou (tentativa {attempt + 1}/3). "
-            "Solicitando correcao aos agentes..."
+            f"Solicitando correcao aos agentes... (tempo restante: {int(time_left())}s)"
         )
 
         fix_prompt = (
@@ -429,12 +524,14 @@ def main():
             f"ERRO NA VALIDACAO DA {current_task['id']}:\n{logs[-3000:]}\n\n"
             "Corrija apenas os arquivos necessarios usando tags <file path=\"...\">.\n"
             "Retorne cada arquivo alterado COMPLETO, sem placeholders.\n"
-            "Nao altere arquivos nao relacionados a esta tarefa."
+            "Nao altere arquivos nao relacionados a esta tarefa.\n"
+            "NAO REMOVA classes, funcoes ou imports que outros modulos usam. "
+            "Se precisar refatorar, mantenha compatibilidade com todos os testes existentes."
         )
 
         call_ai_agents(fix_prompt)
 
-    print("Tarefa nao passou na validacao apos 3 tentativas. Sera retomada no proximo ciclo.")
+    print("Tarefa nao passou na validacao dentro do limite. Sera retomada no proximo ciclo.")
 
 
 if __name__ == "__main__":
