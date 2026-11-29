@@ -5,6 +5,9 @@ on:
     - cron: '0 */6 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: autonomous-cad-builder
   cancel-in-progress: false
@@ -15,6 +18,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       houve_alteracao: ${{ steps.git_push.outputs.changed }}
+      commit_sha: ${{ steps.git_push.outputs.sha }}
 
     steps:
       - name: Baixar repositorio
@@ -22,6 +26,9 @@ jobs:
 
       - name: Instalar uv
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements.txt
 
       - name: Configurar Python 3.11
         run: uv python install 3.11
@@ -29,7 +36,7 @@ jobs:
       - name: Instalar dependencias
         run: |
           uv venv --python 3.11
-          uv pip install google-genai openai pytest pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui
+          uv pip install -r requirements.txt
 
       - name: Executar Ciclo dos Agentes de IA
         env:
@@ -53,6 +60,7 @@ jobs:
             git push
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
+          echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
 
   compilar-windows:
     needs: agentes-ia
@@ -63,6 +71,8 @@ jobs:
     steps:
       - name: Baixar repositorio atualizado
         uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.agentes-ia.outputs.commit_sha }}
 
       - name: Verificar se main.py existe
         id: check_main
@@ -73,12 +83,15 @@ jobs:
       - name: Instalar uv
         if: steps.check_main.outputs.exists == 'true'
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements-build.txt
 
       - name: Instalar dependencias de build e gerar .exe
         if: steps.check_main.outputs.exists == 'true'
         run: |
           uv venv --python 3.11
-          uv pip install pyproj shapely numpy scipy geopandas pyogrio odfpy pandas ezdxf python-docx dearpygui pyinstaller
+          uv pip install -r requirements-build.txt
           uv run pyinstaller --noconfirm --onefile --windowed --name "VitaCAD" main.py
 
       - name: Disponibilizar .exe para Download
