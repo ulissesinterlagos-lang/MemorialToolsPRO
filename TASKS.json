@@ -79,14 +79,56 @@
   },
   {
     "id": "TASK-14",
-    "status": "pending",
+    "status": "done",
     "title": "Corrigir CI: cache do uv, dependências versionadas e build Windows",
-    "description": "Criar requirements.txt e requirements-build.txt na raiz do repositório. Atualizar exclusivamente os arquivos YAML localizados em .github/workflows/ para usar astral-sh/setup-uv@v10.4.0 com cache habilitado. No job agentes-ia, usar cache-dependency-glob: requirements.txt. No job compilar-windows, usar cache-dependency-glob: requirements-build.txt. Substituir as listas manuais de pacotes por uv pip install -r requirements.txt e uv pip install -r requirements-build.txt, respectivamente. Não alterar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou action-gh-release. Não criar testes Python para esta tarefa."
+    "description": "Aplicada manualmente pelo desenvolvedor: requirements.txt, requirements-build.txt e workflow atualizado com astral-sh/setup-uv@v10.4.0 e cache habilitado. Os agentes não podem alterar arquivos em .github/workflows/."
   },
   {
     "id": "TASK-15",
     "status": "pending",
     "title": "Corrigir layout responsivo, rolagem da janela e remover poligonal de exemplo",
     "description": "Em main.py e ui/cad_viewport.py: 1) Criar a janela principal (primary window) com no_scrollbar=True, no_scroll_with_mouse=True, no_move=True, no_resize=True, no_title_bar=True e no_collapse=True; definir todos os child_window com no_scrollbar=True, exceto a lista de camadas, que pode ter rolagem própria. 2) Implementar layout responsivo com dpg.set_viewport_resize_callback: a cada alteração, ler dpg.get_viewport_client_width() e dpg.get_viewport_client_height() e recalcular largura/altura da janela principal, do painel lateral (largura fixa de 260 px), do canvas/drawlist (largura = viewport - painel lateral - margens; altura = viewport - altura do menu - altura da barra de ferramentas - altura da barra de status) e da barra de status, que deve ficar sempre visível no rodapé. Chamar esse callback também uma vez após show_viewport. 3) Garantir que o scroll do mouse sobre o canvas seja usado apenas para zoom, sem rolar nenhuma janela-mãe; só tratar o scroll quando dpg.is_item_hovered do canvas. 4) Definir viewport inicial 1280x800 com min_width=900 e min_height=600, e ativar DPI awareness no Windows via ctypes.windll.shcore.SetProcessDpiAwareness(1) dentro de try/except, antes de criar o contexto. 5) Remover completamente qualquer poligonal, pontos ou vértices de exemplo (M-01 a M-05) carregados na inicialização; o CAD deve abrir com canvas vazio e só exibir geometria após importação de arquivo. Quando não houver dados, Zoom Extents deve apenas resetar a vista, sem erro. 6) Não alterar funções em core/. Criar tests/test_startup_state.py validando que o estado inicial do modelo de dados da aplicação não contém vértices nem polígonos, sem depender de abrir janela DearPyGui."
+  },
+  {
+    "id": "TASK-16",
+    "status": "pending",
+    "title": "Motor de comandos CAD (core/cad_engine.py) com LINE, POINT, CIRCLE, PLINE e UNDO/REDO",
+    "description": "Ler docs/REFERENCIA_CAD.md como referencia de comportamento, sem copiar codigo. Criar core/cad_model.py (entidades Point, Line, Polyline, Circle, Arc, Text com camada, cor e id; classe Drawing com camadas, lista de entidades e pilha de undo/redo por copia de estado) e core/cad_engine.py (classe CadEngine sem dependencia de dearpygui): maquina de estados de comandos com prompts, aliases (L, PL, C, PO, E, U), parser de coordenadas absolutas x,y, relativas @dx,dy, polares @dist<angulo e absolutas forcadas #x,y, entrada direta de distancia, Enter/Esc, e metodo run(texto) que executa uma linha de script. Implementar os comandos LINE (segmentos encadeados, opcoes Desfazer e Fechar), POINT, CIRCLE (centro+raio, centro+diametro, 2P, 3P), POLYLINE, ERASE, UNDO e REDO. Incluir tests/test_cad_engine.py cobrindo cada comando, coordenadas relativas/polares, fechar linha, undo/redo e cancelamento."
+  },
+  {
+    "id": "TASK-17",
+    "status": "pending",
+    "title": "Edicao e precisao no motor: MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM, EXTEND, OSNAP, ORTHO",
+    "description": "Estender core/cad_engine.py e core/cad_model.py conforme docs/REFERENCIA_CAD.md (comportamento apenas, sem copiar codigo). Implementar selecao por clique, janela e captura; comandos MOVE, COPY, ROTATE, SCALE, MIRROR, OFFSET, TRIM, EXTEND, FILLET e EXPLODE usando shapely/numpy quando util; modulo core/snap.py com object snap endpoint, midpoint, center, node, quadrant, intersection, perpendicular e nearest, devolvendo ponto e tipo; modos ORTHO e POLAR com angulo configuravel e GRID snap. Incluir tests/test_cad_edit.py e tests/test_snap.py."
+  },
+  {
+    "id": "TASK-18",
+    "status": "pending",
+    "title": "Interface: ferramentas de desenho, linha de comando, camadas funcionais e atalhos",
+    "description": "Em ui/cad_viewport.py, ui/dialogs.py e main.py, ligar a interface ao CadEngine seguindo docs/REFERENCIA_CAD.md (comportamento, sem copiar codigo): barra de ferramentas e menu Desenho com Linha, Ponto, Circulo, Polilinha e Retangulo; menu Editar com Mover, Copiar, Girar, Escala, Espelhar, Deslocar, Aparar, Estender e Apagar; campo de linha de comando fixo no rodape com historico (setas) e prompt do comando atual; clique no canvas envia pontos ao motor com snap aplicado; preview elastico (rubber band) da geometria em andamento; marcador visual por tipo de snap; F8 ortho, F9 grid snap, F10 polar; Ctrl+Z/Ctrl+Y; Esc cancela, Enter/espaco/botao direito finaliza ou repete; painel de camadas com camada atual, ligar/desligar, bloquear, cor e criacao de nova camada; painel de propriedades da entidade selecionada. Manter layout responsivo da TASK-15, canvas inicial vazio e o scroll do mouse apenas para zoom. Incluir tests/test_ui_bindings.py testando, sem abrir janela, o mapeamento de eventos para comandos do motor."
+  },
+  {
+    "id": "TASK-19",
+    "status": "pending",
+    "title": "Persistencia e integracao: salvar/abrir DXF e projeto nativo, exportar PNG e conectar o motor ao nucleo topografico",
+    "description": "Criar core/cad_io.py para salvar/abrir DXF via ezdxf (camadas, cores, LINE, POINT, CIRCLE, LWPOLYLINE, TEXT) e salvar/abrir projeto nativo .json; exportar a vista atual para PNG via matplotlib. Integrar o motor aos modulos topograficos existentes: comando POLIGONAL que cria a poligonal a partir de pontos desenhados, comando AREA e comando DISTAZ (distancia e azimute entre dois pontos usando core/geodesy.py), e comando VERTICES que numera os vertices da polilinha selecionada na camada VERTICES com prefixo e numeracao inicial configuraveis. Incluir tests/test_cad_io.py com ciclo salvar/abrir e comparacao de entidades."
+  },
+  {
+    "id": "TASK-20",
+    "status": "pending",
+    "title": "Comandos de pontos e polilinhas topograficos (secoes B e C da referencia)",
+    "description": "Ler docs/REFERENCIA_CAD.md secoes B e C como referencia de comportamento, sem copiar codigo. Em core/cad_engine.py (ou core/cad_commands_topo.py), implementar comandos PONTUAR (numerar vertices de polilinha com prefixo e inicio configuraveis), TEXTOPONTOS, AUTOLINHA, REGIAO (contorno fechado a partir de linhas), INSVERT, REMVERT, QUEBVERT, REMSEG, JUNTAR, INVERTER e VERTDUP. Reusar core/importers_points.py e core/geodesy.py. Incluir tests/test_cad_topo_commands.py."
+  },
+  {
+    "id": "TASK-21",
+    "status": "pending",
+    "title": "Comandos de medicao, cotagem, roteiro e memorial (secoes D e G da referencia)",
+    "description": "Ler docs/REFERENCIA_CAD.md secoes D e G como referencia de comportamento. Implementar comandos AREA, COMPR, DIST, COORD, ANG, COTAR (segmentos, curvas, angulos e lotes), ROTEIRO (tabela de vertices) e MEMORIAL (polilinha fechada, vertice inicial e sentido, modelo, documento), reusando core/memorial.py, core/drawing_layout.py e core/geodesy.py. Incluir editor simples de modelos com campos variaveis em core/memorial_templates.py. Incluir tests/test_cad_measure_memorial.py."
+  },
+  {
+    "id": "TASK-22",
+    "status": "pending",
+    "title": "Fluxo GeoINCRA/SIGEF e divisao de areas no CAD (secoes G e H da referencia)",
+    "description": "Implementar comandos CRIARSIGEF (planilha .ods a partir da poligonal), CSVSIGEF, SIGMAS (inserir RMS por vertice), COMPCOORD (comparar coordenadas), AREASGL, DIVISAO (por area exata, proporcao ou N partes, reusando core/subdivision.py), CONVERTER (SIRGAS 2000, SAD69, WGS84 e fusos) e LERMEMO (restituir poligonal a partir de texto de memorial). Incluir tests/test_cad_sigef_commands.py."
   }
 ]
