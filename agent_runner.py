@@ -165,7 +165,7 @@ def try_gemini(prompt):
     if not api_key:
         return False
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key,http_options=types.HttpOptions(timeout=180_000))
     models = get_available_gemini_models(client)
 
     print(f"[Gemini] Modelos de texto/codigo filtrados: {models[:6]}")
@@ -205,7 +205,7 @@ def get_free_openrouter_models():
     try:
         request = urllib.request.urlopen(
             "https://openrouter.ai/api/v1/models",
-            timeout=10
+        timeout=10,
         )
         payload = json.loads(request.read().decode("utf-8"))
 
