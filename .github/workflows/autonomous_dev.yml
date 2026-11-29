@@ -54,3 +54,14 @@ jobs:
         with:
           name: TopoCAD_Pro-Windows
           path: dist/TopoCAD_Pro.exe
+          
+      - name: Publicar na Release (Download Rápido)
+        if: hashFiles('dist/TopoCAD_Pro.exe') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: "Última Compilação (TopoCAD Pro)"
+          files: dist/TopoCAD_Pro.exe
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
