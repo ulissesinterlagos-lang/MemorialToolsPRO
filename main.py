@@ -1,6 +1,7 @@
-"""Ponto de entrada do Software Topografico CAD estilo Metrica TOPO.
+"""Ponto de entrada oficial do Software Topografico CAD (VitaCAD).
 
-Construido com Python 3.11+, DearPyGui e bibliotecas cientificas e geodesicas.
+Construido com Python 3.11+, DearPyGui e modulos independentes em core/.
+Nenhum codigo matematico reside na interface grafica.
 """
 
 from __future__ import annotations
@@ -42,10 +43,10 @@ from ui.dialogs import (
 
 
 class TopoCadApp:
-    """Gerenciador da aplicacao Desktop Topografica CAD."""
+    """Gerenciador principal da aplicacao Desktop Topografica CAD (VitaCAD)."""
 
     def __init__(self):
-        # Inicia viewport vazio pronto para importacao de projetos
+        # Inicializa o modelo de dados do CAD estritamente vazio (Estado inicial limpo - TASK-15)
         self.viewport_model = CadViewportModel(width=980.0, height=680.0)
         self.cad_view = DearPyGuiCadViewport(self.viewport_model)
 
@@ -69,7 +70,6 @@ class TopoCadApp:
         if vw <= 0 or vh <= 0:
             return
 
-        # Ajusta tamanho da janela principal
         if dpg.does_item_exist("main_window"):
             dpg.set_item_width("main_window", vw)
             dpg.set_item_height("main_window", vh)
@@ -81,19 +81,16 @@ class TopoCadApp:
         padding_h = 16
         padding_w = 20
 
-        # Altura disponivel para a area central
         main_content_height = max(100, vh - menu_height - status_height - padding_h)
 
         if dpg.does_item_exist("left_sidebar"):
             dpg.set_item_width("left_sidebar", sidebar_width)
             dpg.set_item_height("left_sidebar", main_content_height)
 
-        # Altura disponivel para a lista rolavel de camadas
         if dpg.does_item_exist("layers_scroll_child"):
             layers_child_height = max(80, main_content_height - 200)
             dpg.set_item_height("layers_scroll_child", layers_child_height)
 
-        # Dimensoes do canvas CAD
         canvas_w = max(100, vw - sidebar_width - padding_w)
         canvas_h = max(100, main_content_height - toolbar_height - 4)
 
@@ -114,14 +111,13 @@ class TopoCadApp:
         set_dpg_initialized(True)
 
         dpg.create_viewport(
-            title="VitaCAD",
+            title="VitaCAD - Sistema Topográfico CAD Profissional",
             width=1280,
             height=800,
             min_width=900,
             min_height=600,
         )
 
-        # Janela principal estritamente controlada sem barras de rolagem indesejadas
         with dpg.window(
             tag="main_window",
             no_title_bar=True,
@@ -156,16 +152,14 @@ class TopoCadApp:
                     dpg.add_menu_item(label="Memorial Descritivo & Certificações (.docx)...", callback=lambda: MemorialDialog(self.viewport_model).show())
 
                 with dpg.menu(label="Ajuda"):
-                    dpg.add_menu_item(label="Sobre o Software Topográfico CAD", callback=lambda: None)
+                    dpg.add_menu_item(label="Sobre o VitaCAD", callback=lambda: None)
 
-            # 2. Layout Central Dividido: Painel Esquerdo (Camadas/Propriedades) + Viewport CAD
+            # 2. Layout Central Dividido: Painel Esquerdo + Viewport CAD
             with dpg.group(horizontal=True):
-                # Painel Lateral de Camadas e Propriedades com largura fixa de 260px e sem scroll externo
                 with dpg.child_window(width=260, tag="left_sidebar", no_scrollbar=True, no_scroll_with_mouse=True):
                     dpg.add_text("GERENCIADOR DE CAMADAS", color=(0, 220, 255))
                     dpg.add_separator()
 
-                    # Container interno rolavel exclusivamente para a tabela de camadas
                     with dpg.child_window(tag="layers_scroll_child", height=240, no_scrollbar=False):
                         with dpg.table(header_row=True, resizable=True, policy=dpg.mvTable_SizingStretchProp):
                             dpg.add_table_column(label="Ativa", width_fixed=True, init_width_or_weight=40)
@@ -195,11 +189,10 @@ class TopoCadApp:
                     dpg.add_checkbox(label="Ponto Médio (Midpoint)", default_value=True, callback=lambda s, a: self._toggle_snap(SnapMode.MIDPOINT, a))
                     dpg.add_checkbox(label="Mais Próximo (Nearest)", default_value=False, callback=lambda s, a: self._toggle_snap(SnapMode.NEAREST, a))
 
-                # Viewport CAD (Área de Desenho) sem scrollbar externa
                 with dpg.child_window(tag="canvas_content_group", no_scrollbar=True, no_scroll_with_mouse=True, border=False):
                     self.cad_view.build_ui()
 
-            # 3. Barra de Status Fixa no Rodapé com Coordenadas e Medições
+            # 3. Barra de Status Fixa no Rodapé
             with dpg.child_window(tag="status_bar_child", height=28, no_scrollbar=True, no_scroll_with_mouse=True, border=False):
                 with dpg.group(horizontal=True):
                     dpg.add_text("E: 0,000 m  |  N: 0,000 m", tag=self.cad_view.tag_status_coords, color=(0, 255, 128))
@@ -208,7 +201,6 @@ class TopoCadApp:
                     dpg.add_text(" | ", color=(100, 100, 100))
                     dpg.add_text("SNAP: VÉRTICE / ENDPOINT / MIDPOINT", tag=self.cad_view.tag_status_snap, color=(120, 200, 255))
 
-        # Registra callback de resize responsivo do viewport
         dpg.set_viewport_resize_callback(lambda s, a: self.on_viewport_resize())
 
         dpg.setup_dearpygui()
@@ -216,13 +208,11 @@ class TopoCadApp:
         self.cad_view.render()
 
     def _on_layer_toggle(self, layer_name: str, visible: bool) -> None:
-        """Altera a visibilidade da camada."""
         if layer_name in self.viewport_model.layers:
             self.viewport_model.layers[layer_name].visible = visible
             self.cad_view.render()
 
     def _toggle_snap(self, snap_mode: SnapMode, enabled: bool) -> None:
-        """Habilita ou desabilita um modo de snap magnetico."""
         if enabled:
             self.viewport_model.enabled_snaps.add(snap_mode)
         else:
@@ -236,13 +226,11 @@ class TopoCadApp:
         self.cad_view.render()
 
     def run(self) -> None:
-        """Inicia a execucao da interface grafica."""
         dpg = _get_dpg()
         if not dpg:
             print("Aviso: DearPyGui nao disponivel para execucao da GUI.")
             return
         dpg.show_viewport()
-        # Dispara o layout inicial responsivo apos a abertura da janela
         self.on_viewport_resize()
         dpg.start_dearpygui()
         dpg.destroy_context()
@@ -250,7 +238,6 @@ class TopoCadApp:
 
 
 def main() -> None:
-    """Funcao de entrada principal."""
     app = TopoCadApp()
     app.setup_gui()
     app.run()

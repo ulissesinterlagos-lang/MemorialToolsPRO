@@ -73,7 +73,7 @@
   },
   {
     "id": "TASK-13",
-    "status": "pending",
+    "status": "done",
     "title": "Auditoria Completa, Correção de Bugs e Otimização de Performance",
     "description": "Revisar todos os arquivos em core/, ui/ e main.py. Corrigir possíveis erros de importação circular, falhas de integração entre os diálogos da UI e as funções do núcleo, otimizar a renderização do canvas DearPyGui para grandes nuvens de pontos/poligonais e garantir que o empacotamento PyInstaller inclua todos os dados e dependências ocultas (como pyproj/geopandas)."
   },

@@ -1,1 +1,1 @@
-"""Nucleo matematico e geodesico do software topografico CAD."""
+"""Nucleo matematico, geodesico e computacional do software topografico CAD."""
