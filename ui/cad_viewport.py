@@ -175,7 +175,6 @@ class CadViewportModel:
         self.snap_tolerance_px = float(snap_tolerance_px)
         self.active_tool = CadTool.SELECT
 
-        # Modos de precisao
         self.ortho_enabled = False
         self.grid_snap_enabled = False
         self.grid_size = 10.0
@@ -190,13 +189,11 @@ class CadViewportModel:
             SnapMode.NODE,
         }
 
-        # Medicao e snap
         self.active_ruler_points: list[tuple[float, float]] = []
         self.drawing_points: list[tuple[float, float]] = []
         self.current_snap = SnapResult()
         self.cursor_world_pos: tuple[float, float] = (0.0, 0.0)
 
-        # Selecao
         self.selected_entity_ids: set[str] = self.engine.selected_entity_ids
 
         self._setup_default_layers()
@@ -288,7 +285,6 @@ class CadViewportModel:
         return poly
 
     def apply_ortho(self, base_pt: tuple[float, float], cursor_pt: tuple[float, float]) -> tuple[float, float]:
-        """Aplica a restrição ortogonal (F8 - Ortho)."""
         if not self.ortho_enabled:
             return cursor_pt
 
@@ -301,7 +297,6 @@ class CadViewportModel:
             return (base_pt[0], cursor_pt[1])
 
     def apply_grid_snap(self, cursor_pt: tuple[float, float]) -> tuple[float, float]:
-        """Aplica o alinhamento à grade de desenho (F9 - Grid Snap)."""
         if not self.grid_snap_enabled or self.grid_size <= 0:
             return cursor_pt
 
@@ -310,7 +305,6 @@ class CadViewportModel:
         return (gx, gy)
 
     def apply_polar(self, base_pt: tuple[float, float], cursor_pt: tuple[float, float]) -> tuple[float, float]:
-        """Aplica rastreamento polar (F10 - Polar Tracking)."""
         if not self.polar_enabled or self.polar_step_deg <= 0:
             return cursor_pt
 
@@ -330,7 +324,6 @@ class CadViewportModel:
         return cursor_pt
 
     def get_effective_point(self, raw_world_pos: tuple[float, float]) -> tuple[float, float]:
-        """Combina Snap, Ortho, Polar e Grid Snap para determinar o ponto final."""
         if self.current_snap.active:
             return (self.current_snap.world_pos[0], self.current_snap.world_pos[1])
 
@@ -352,7 +345,6 @@ class CadViewportModel:
         return pt
 
     def get_bounding_box(self) -> tuple[float, float, float, float] | None:
-        """Calcula o envelope global de entidades visíveis."""
         return self.drawing.get_bounding_box()
 
     def zoom_extents(self, margin_factor: float = 0.90) -> bool:
@@ -369,11 +361,9 @@ class CadViewportModel:
         c_wx, c_wy = self.camera.screen_to_world(cursor_screen_x, cursor_screen_y)
         tol_world = self.snap_tolerance_px / self.camera.scale
 
-        # Coleta snapping do core/snap.py
-        candidates = get_snaps((c_wx, c_wy), self.drawing.entities, tolerance=tol_world)
+        candidates = get_snaps((c_wx, c_wy), self.drawing.entities, tolerance=tol_world, layers_dict=self.drawing.layers)
 
         for cand in candidates:
-            # Converte tolerancia para pixels
             sx, sy = self.camera.world_to_screen(cand.x, cand.y)
             d_px = math.hypot(sx - cursor_screen_x, sy - cursor_screen_y)
             if d_px <= self.snap_tolerance_px:
@@ -392,12 +382,14 @@ class CadViewportModel:
         return self.current_snap
 
     def select_entity_at(self, world_x: float, world_y: float, tolerance_px: float = 10.0) -> CadEntity | None:
-        """Seleciona a entidade mais próxima ao clique."""
         tol_world = tolerance_px / self.camera.scale
         closest = None
         closest_d = float("inf")
 
         for e in self.drawing.entities:
+            lay = self.drawing.layers.get(e.layer)
+            if lay and not lay.visible:
+                continue
             bb = e.get_bounding_box()
             if bb:
                 cx = (bb[0] + bb[2]) * 0.5
@@ -471,7 +463,6 @@ class DearPyGuiCadViewport:
 
         group_kwargs = {"parent": parent} if parent is not None else {}
         with dpg.group(**group_kwargs):
-            # Barra de ferramentas rapida do CAD
             with dpg.group(horizontal=True, tag="cad_toolbar_group"):
                 dpg.add_button(label="[+] Zoom Extents", callback=lambda: self._on_zoom_extents_click())
                 dpg.add_button(label="Pan", callback=lambda: self._set_tool(CadTool.PAN))
@@ -602,7 +593,6 @@ class DearPyGuiCadViewport:
         else:
             local_x, local_y = mx, my
 
-        # Snap
         self.model.compute_snap(local_x, local_y)
 
         raw_w_pos = self.model.camera.screen_to_world(local_x, local_y)
@@ -626,7 +616,6 @@ class DearPyGuiCadViewport:
         eff_pt = self.model.cursor_world_pos
 
         if self.model.engine.active_command:
-            # Envia o ponto para o comando do motor
             cmd_str = f"{eff_pt[0]:.4f},{eff_pt[1]:.4f}"
             self.model.engine.feed(cmd_str)
             self.render()
@@ -637,12 +626,10 @@ class DearPyGuiCadViewport:
             self.render()
             return
 
-        # Selecao de entidade por clique
         self.model.select_entity_at(eff_pt[0], eff_pt[1])
         self.render()
 
     def _on_canvas_right_click(self, sender: Any, app_data: Any) -> None:
-        """Botao direito finaliza ou repete comando."""
         if self.model.engine.active_command:
             self.model.engine.feed("")
         else:
@@ -654,7 +641,6 @@ class DearPyGuiCadViewport:
         self.render()
 
     def render(self) -> None:
-        """Renderiza todas as entidades vetoriais do motor e elementos de assistencia."""
         dpg = _get_dpg()
         if not dpg or not dpg.does_item_exist(self.tag_drawlist):
             return
@@ -663,7 +649,6 @@ class DearPyGuiCadViewport:
 
         w_min_x, w_min_y, w_max_x, w_max_y = self.model.camera.get_visible_world_bounds()
 
-        # 1. Grade de fundo
         step_world = self.model.grid_size if self.model.grid_snap_enabled else (100.0 if self.model.camera.scale > 0.05 else 500.0)
         start_x = math.floor(w_min_x / step_world) * step_world
         end_x = math.ceil(w_max_x / step_world) * step_world
@@ -684,7 +669,6 @@ class DearPyGuiCadViewport:
             dpg.draw_line((sx1, sy1), (sx2, sy2), color=(40, 40, 45, 120), thickness=1.0, parent=self.tag_drawlist)
             cy += step_world
 
-        # 2. Entidades CAD do motor
         for ent in self.model.drawing.entities:
             lay = self.model.drawing.layers.get(ent.layer)
             if lay and not lay.visible:
@@ -728,7 +712,6 @@ class DearPyGuiCadViewport:
                 stx, sty = self.model.camera.world_to_screen(ent.position[0], ent.position[1])
                 dpg.draw_text((stx, sty), ent.text, size=14.0, color=color, parent=self.tag_drawlist)
 
-        # 3. Rubber band preview (Elástico de comandos em andamento)
         cmd = self.model.engine.active_command
         if cmd and cmd.preview_base_point:
             bp = cmd.preview_base_point
@@ -747,7 +730,6 @@ class DearPyGuiCadViewport:
             elif cmd.preview_type == "RECTANGLE":
                 dpg.draw_rectangle((bsx, bsy), (csx, csy), color=(255, 255, 0, 255), thickness=1.5, parent=self.tag_drawlist)
 
-        # 4. Régua / Medição ativa
         if self.model.active_ruler_points:
             ruler_screen = [self.model.camera.world_to_screen(p[0], p[1]) for p in self.model.active_ruler_points]
             curr_sx, curr_sy = self.model.camera.world_to_screen(self.model.cursor_world_pos[0], self.model.cursor_world_pos[1])
@@ -762,27 +744,21 @@ class DearPyGuiCadViewport:
                 parent=self.tag_drawlist,
             )
 
-        # 5. Marcador visual por tipo de Snap
         if self.model.current_snap.active:
             ssx, ssy = self.model.current_snap.screen_pos
             stype = self.model.current_snap.snap_type
             snap_col = (0, 255, 255, 255)
 
             if stype == "MIDPOINT":
-                # Triangulo
                 dpg.draw_triangle((ssx, ssy - 6), (ssx - 6, ssy + 5), (ssx + 6, ssy + 5), color=snap_col, thickness=2.0, parent=self.tag_drawlist)
             elif stype == "CENTER":
-                # Circulo com cruz
                 dpg.draw_circle((ssx, ssy), radius=6.0, color=snap_col, thickness=2.0, parent=self.tag_drawlist)
                 dpg.draw_line((ssx - 8, ssy), (ssx + 8, ssy), color=snap_col, parent=self.tag_drawlist)
                 dpg.draw_line((ssx, ssy - 8), (ssx, ssy + 8), color=snap_col, parent=self.tag_drawlist)
             elif stype in ("NODE", "VERTEX"):
-                # Losango / Diamond
                 dpg.draw_polygon([(ssx, ssy - 6), (ssx + 6, ssy), (ssx, ssy + 6), (ssx - 6, ssy)], color=snap_col, thickness=2.0, parent=self.tag_drawlist)
             elif stype == "NEAREST":
-                # X / Ampulheta
                 dpg.draw_line((ssx - 5, ssy - 5), (ssx + 5, ssy + 5), color=snap_col, thickness=2.0, parent=self.tag_drawlist)
                 dpg.draw_line((ssx - 5, ssy + 5), (ssx + 5, ssy - 5), color=snap_col, thickness=2.0, parent=self.tag_drawlist)
             else:
-                # Quadrado (ENDPOINT)
                 dpg.draw_rectangle((ssx - 5, ssy - 5), (ssx + 5, ssy + 5), color=snap_col, thickness=2.0, parent=self.tag_drawlist)

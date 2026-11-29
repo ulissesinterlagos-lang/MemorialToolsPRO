@@ -149,9 +149,9 @@ def test_snap_respects_layer_visibility():
     model.camera.center_y = 100.0
     model.camera.scale = 1.0
 
-    model.add_point_entity(100.0, 100.0, layer_name="CAMADA_INVISIVEL")
     model.add_layer("CAMADA_INVISIVEL")
     model.layers["CAMADA_INVISIVEL"].visible = False
+    model.add_point_entity(100.0, 100.0, layer_name="CAMADA_INVISIVEL")
 
     snap = model.compute_snap(400.0, 300.0)
     assert not snap.active

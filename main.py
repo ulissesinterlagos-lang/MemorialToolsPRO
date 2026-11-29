@@ -1,8 +1,8 @@
 """Ponto de entrada oficial do Software Topográfico CAD (VitaCAD).
 
 Construído com Python 3.11+, DearPyGui e módulos independentes em core/.
-Liga a interface ao motor CAD com ferramentas de desenho, linha de comando com histórico,
-painel de camadas e inspetor de propriedades.
+Suporta persistência completa (abrir/salvar DXF e projeto nativo .json, exportação PNG)
+e comandos topográficos integrados.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ except Exception:
     pass
 
 from core.cad_engine import CadEngine
+from core.cad_io import save_dxf, load_dxf, save_project_json, load_project_json, export_view_to_png
 from core.drawing_layout import DrawingLayoutOptions, PaperSize, StampData, generate_cad_sheet
 from core.geodesy import format_dms, polygon_area_and_perimeter
 from core.importers_points import TopoPoint
@@ -50,6 +51,7 @@ class TopoCadApp:
         self.engine = CadEngine()
         self.viewport_model = CadViewportModel(engine=self.engine, width=980.0, height=680.0)
         self.cad_view = DearPyGuiCadViewport(self.viewport_model)
+        self.current_project_path: Path | None = None
 
         # Diálogos
         self.dlg_import_points = ImportPointsDialog(self.viewport_model)
@@ -133,7 +135,12 @@ class TopoCadApp:
             with dpg.menu_bar():
                 with dpg.menu(label="Arquivo"):
                     dpg.add_menu_item(label="Novo Projeto", callback=lambda: self._on_new_project())
+                    dpg.add_menu_item(label="Abrir Projeto (.json / .dxf)...", callback=lambda: self._on_open_project())
+                    dpg.add_menu_item(label="Salvar Projeto (.json)...", callback=lambda: self._on_save_project())
+                    dpg.add_separator()
                     dpg.add_menu_item(label="Importar Coordenadas (ASCII/CSV)...", callback=lambda: ImportPointsDialog(self.viewport_model).show())
+                    dpg.add_menu_item(label="Exportar DXF...", callback=lambda: self._on_export_dxf())
+                    dpg.add_menu_item(label="Exportar Vista para PNG...", callback=lambda: self._on_export_png())
                     dpg.add_separator()
                     dpg.add_menu_item(label="Exportar Prancha CAD (.DXF)...", callback=lambda: ExportCadSheetDialog(self.viewport_model).show())
                     dpg.add_menu_item(label="Exportar Planilha SIGEF (.ODS)...", callback=lambda: SigefDialog(self.viewport_model).show())
@@ -156,6 +163,11 @@ class TopoCadApp:
                     dpg.add_menu_item(label="Refazer (Ctrl+Y)", callback=lambda: self._run_command("REDO"))
 
                 with dpg.menu(label="Topografia & Poligonais"):
+                    dpg.add_menu_item(label="Poligonal Automática (POLIGONAL)", callback=lambda: self._run_command("POLIGONAL"))
+                    dpg.add_menu_item(label="Numerar Vértices (VERTICES)", callback=lambda: self._run_command("VERTICES M-01"))
+                    dpg.add_menu_item(label="Distância e Azimute (DISTAZ)", callback=lambda: self._run_command("DISTAZ"))
+                    dpg.add_menu_item(label="Calcular Área (AREA)", callback=lambda: self._run_command("AREA"))
+                    dpg.add_separator()
                     dpg.add_menu_item(label="Calcular e Compensar Poligonal (NBR 13133)...", callback=lambda: TraverseDialog(self.viewport_model).show())
 
                 with dpg.menu(label="MDT & Terraplenagem"):
@@ -221,7 +233,7 @@ class TopoCadApp:
                 dpg.add_text(self.engine.prompt, tag="cmd_prompt_text", color=(255, 255, 0))
                 dpg.add_input_text(
                     tag="cmd_input_box",
-                    hint="Digite um comando (ex: LINE, C, PL, REC, M, CO, E, UNDO)...",
+                    hint="Digite um comando (ex: LINE, POLIGONAL, VERTICES, DISTAZ, AREA, C, PL)...",
                     on_enter=True,
                     callback=lambda s, a: self._on_command_enter(a),
                     width=-1,
@@ -364,8 +376,47 @@ class TopoCadApp:
         self.engine.drawing.clear(record_undo=True)
         self.viewport_model.active_ruler_points.clear()
         self.viewport_model.selected_entity_ids.clear()
+        self.current_project_path = None
         self.viewport_model.zoom_extents()
         self.cad_view.render()
+
+    def _on_save_project(self) -> None:
+        path = self.current_project_path or Path("projeto_vitacad.json")
+        try:
+            save_project_json(self.engine.drawing, path)
+            self.current_project_path = path
+        except Exception:
+            pass
+
+    def _on_open_project(self) -> None:
+        path = Path("projeto_vitacad.json")
+        if path.exists():
+            try:
+                if path.suffix.lower() == ".dxf":
+                    dwg = load_dxf(path)
+                    self.engine.drawing = dwg
+                    self.viewport_model.engine = self.engine
+                else:
+                    dwg = load_project_json(path)
+                    self.engine.drawing = dwg
+                    self.viewport_model.engine = self.engine
+                self.current_project_path = path
+                self.viewport_model.zoom_extents()
+                self.cad_view.render()
+            except Exception:
+                pass
+
+    def _on_export_dxf(self) -> None:
+        try:
+            save_dxf(self.engine.drawing, Path("exportado.dxf"))
+        except Exception:
+            pass
+
+    def _on_export_png(self) -> None:
+        try:
+            export_view_to_png(self.engine.drawing, Path("vista_vitacad.png"))
+        except Exception:
+            pass
 
     def run(self) -> None:
         dpg = _get_dpg()

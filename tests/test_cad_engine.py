@@ -236,7 +236,6 @@ def test_command_circle_3p():
     assert len(engine.drawing.entities) == 1
     circ = engine.drawing.entities[0]
     assert isinstance(circ, CircleEntity)
-    # O circulo por (10,0), (0,10) e (-10,0) tem centro em (0,0) e raio 10
     assert math.isclose(circ.center[0], 0.0, abs_tol=1e-4)
     assert math.isclose(circ.center[1], 0.0, abs_tol=1e-4)
     assert math.isclose(circ.radius, 10.0, abs_tol=1e-4)
