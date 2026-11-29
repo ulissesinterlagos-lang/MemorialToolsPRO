@@ -77,4 +77,10 @@
     "title": "Auditoria Completa, Correção de Bugs e Otimização de Performance",
     "description": "Revisar todos os arquivos em core/, ui/ e main.py. Corrigir possíveis erros de importação circular, falhas de integração entre os diálogos da UI e as funções do núcleo, otimizar a renderização do canvas DearPyGui para grandes nuvens de pontos/poligonais e garantir que o empacotamento PyInstaller inclua todos os dados e dependências ocultas (como pyproj/geopandas)."
   }
+  {
+  "id": "TASK-14",
+  "status": "pending",
+  "title": "Corrigir CI: cache do uv, dependências versionadas e build Windows",
+  "description": "Realizar manutenção determinística do GitHub Actions para eliminar o aviso de cache do setup-uv e centralizar as dependências em arquivos requirements. Criar requirements.txt e requirements-build.txt na raiz. Atualizar exclusivamente os workflows localizados em .github/workflows/*.yml. Não modificar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou publicação de release."
+}
 ]
