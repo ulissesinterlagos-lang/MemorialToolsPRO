@@ -100,7 +100,7 @@ class TopoCadApp:
 
         dpg.create_context()
         dpg.create_viewport(
-            title="Software Topográfico CAD - [Georreferenciamento & Engenharia]",
+            title="VitaCAD",
             width=1280,
             height=800,
             min_width=900,
