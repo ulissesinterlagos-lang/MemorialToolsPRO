@@ -108,10 +108,25 @@
     "description": "Em ui/cad_viewport.py, ui/dialogs.py e main.py, ligar a interface ao CadEngine seguindo docs/REFERENCIA_CAD.md (comportamento, sem copiar codigo): barra de ferramentas e menu Desenho com Linha, Ponto, Circulo, Polilinha e Retangulo; menu Editar com Mover, Copiar, Girar, Escala, Espelhar, Deslocar, Aparar, Estender e Apagar; campo de linha de comando fixo no rodape com historico (setas) e prompt do comando atual; clique no canvas envia pontos ao motor com snap aplicado; preview elastico (rubber band) da geometria em andamento; marcador visual por tipo de snap; F8 ortho, F9 grid snap, F10 polar; Ctrl+Z/Ctrl+Y; Esc cancela, Enter/espaco/botao direito finaliza ou repete; painel de camadas com camada atual, ligar/desligar, bloquear, cor e criacao de nova camada; painel de propriedades da entidade selecionada. Manter layout responsivo da TASK-15, canvas inicial vazio e o scroll do mouse apenas para zoom. Incluir tests/test_ui_bindings.py testando, sem abrir janela, o mapeamento de eventos para comandos do motor."
   },
   {
-    "id": "TASK-19",
+    "id": "TASK-19A",
     "status": "pending",
-    "title": "Persistencia e integracao: salvar/abrir DXF e projeto nativo, exportar PNG e conectar o motor ao nucleo topografico",
-    "description": "Criar core/cad_io.py para salvar/abrir DXF via ezdxf (camadas, cores, LINE, POINT, CIRCLE, LWPOLYLINE, TEXT) e salvar/abrir projeto nativo .json; exportar a vista atual para PNG via matplotlib. Integrar o motor aos modulos topograficos existentes: comando POLIGONAL que cria a poligonal a partir de pontos desenhados, comando AREA e comando DISTAZ (distancia e azimute entre dois pontos usando core/geodesy.py), e comando VERTICES que numera os vertices da polilinha selecionada na camada VERTICES com prefixo e numeracao inicial configuraveis. Incluir tests/test_cad_io.py com ciclo salvar/abrir e comparacao de entidades."
+    "title": "Persistencia: salvar/abrir DXF e projeto nativo JSON",
+    "description": "Criar core/cad_io.py com funcoes save_dxf, load_dxf, save_project e load_project. Suportar entidades Line, Point, Circle, LWPolyline e Text, preservando camadas e cores. Nao alterar core/cad_model.py nem core/cad_engine.py. Crie tests/test_cad_io.py cobrindo ciclo salvar/abrir em DXF e JSON com comparacao de entidades. Nao abrir janelas nos testes.",
+    "status_note": "Substitui parte da TASK-19 original"
+  },
+  {
+    "id": "TASK-19B",
+    "status": "pending",
+    "title": "Comandos topograficos: vertices, dist/az, poligonal",
+    "description": "Criar core/cad_commands_topo.py com comandos VERTICES (numeracao com prefixo e inicio configuraveis), DISTAZ (saida 'Distancia:' e 'Azimute:') e POLIGONAL (mensagem 'Poligonal fechada criada' quando fecha). Reusar core/geodesy.py. Nao alterar core/cad_model.py nem core/cad_engine.py. Crie tests/test_topo_commands.py. Nao abrir janelas nos testes.",
+    "status_note": "Substitui parte da TASK-19 original"
+  },
+  {
+    "id": "TASK-19C",
+    "status": "pending",
+    "title": "Exportar PNG e integrar motor ao nucleo topografico",
+    "description": "Adicionar exportacao PNG em ui/cad_viewport.py usando matplotlib (sem abrir janela). Conectar o motor aos modulos topograficos existentes em core/. Preservar todas as classes e imports existentes, incluindo ArcEntity em core/cad_model.py. Crie tests de integracao. Nao abrir janelas nos testes.",
+    "status_note": "Substitui parte da TASK-19 original"
   },
   {
     "id": "TASK-20",
@@ -130,5 +145,11 @@
     "status": "pending",
     "title": "Fluxo GeoINCRA/SIGEF e divisao de areas no CAD (secoes G e H da referencia)",
     "description": "Implementar comandos CRIARSIGEF (planilha .ods a partir da poligonal), CSVSIGEF, SIGMAS (inserir RMS por vertice), COMPCOORD (comparar coordenadas), AREASGL, DIVISAO (por area exata, proporcao ou N partes, reusando core/subdivision.py), CONVERTER (SIRGAS 2000, SAD69, WGS84 e fusos) e LERMEMO (restituir poligonal a partir de texto de memorial). Incluir tests/test_cad_sigef_commands.py."
+  },
+  {
+    "id": "TASK-23",
+    "status": "pending",
+    "title": "Auditoria final: verificar implementacao, erros e bugs entre as evolucoes",
+    "description": "Revisar todos os arquivos em core/, ui/, tests/ e main.py apos a conclusao das tarefas 19A a 22. Verificar: 1) imports circulares e classes/funcoes faltantes (especialmente ArcEntity, LineEntity, PointEntity em core/cad_model.py e core/__init__.py); 2) integracao entre motor (core/cad_engine.py), comandos topograficos (core/cad_commands_topo.py), persistencia (core/cad_io.py) e interface (ui/); 3) bugs de logica em calculos geodesicos, poligonais, areas e volumes; 4) testes quebrados ou desatualizados; 5) performance de renderizacao e operacoes com muitas entidades; 6) compatibilidade com o empacotamento PyInstaller. Corrigir apenas o que estiver quebrado, preservando tudo que funciona. Rodar pytest -v completo e garantir que todos os testes passem. Nao alterar arquivos em .github/."
   }
 ]
