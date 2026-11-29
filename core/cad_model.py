@@ -34,6 +34,11 @@ class CadEntity:
         """Retorna (min_x, min_y, max_x, max_y) ou None se sem extensao."""
         raise NotImplementedError
 
+    @property
+    def geom_type(self) -> str:
+        """Retorna o tipo de geometria para fins de filtragem."""
+        return type(self).__name__.replace("Entity", "").upper()
+
 
 @dataclass
 class PointEntity(CadEntity):

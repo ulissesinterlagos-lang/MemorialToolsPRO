@@ -145,9 +145,12 @@ class MdtTerrainDialog:
     def _get_viewport_points(self) -> list[tuple[float, float, float]]:
         pts = []
         for ent in self.model.entities:
-            if ent.geom_type in ("POINT", "POLYGON"):
-                for p in ent.points:
-                    pts.append((p[0], p[1], p[2]))
+            if ent.geom_type in ("POINT", "POLYLINE"):
+                if hasattr(ent, "vertices"):
+                    for v in ent.vertices:
+                        pts.append((v[0], v[1], v[2]))
+                elif hasattr(ent, "x"):
+                    pts.append((ent.x, ent.y, ent.z))
         if len(pts) < 3:
             for x in range(0, 100, 20):
                 for y in range(0, 100, 20):
@@ -216,9 +219,11 @@ class EarthworkDialog:
 
         pts = []
         for ent in self.model.entities:
-            if ent.geom_type in ("POINT", "POLYGON"):
-                for p in ent.points:
-                    pts.append((p[0], p[1], p[2]))
+            if hasattr(ent, "vertices"):
+                for v in ent.vertices:
+                    pts.append((v[0], v[1], v[2]))
+            elif hasattr(ent, "x"):
+                pts.append((ent.x, ent.y, ent.z))
         if len(pts) < 3:
             for x in range(0, 100, 25):
                 for y in range(0, 100, 25):
@@ -324,8 +329,8 @@ class SubdivisionDialog:
 
         poly_pts = []
         for ent in self.model.entities:
-            if ent.geom_type == "POLYGON":
-                poly_pts = [(p[0], p[1]) for p in ent.points]
+            if hasattr(ent, "vertices"):
+                poly_pts = [(p[0], p[1]) for p in ent.vertices]
                 break
 
         if not poly_pts:
@@ -522,9 +527,11 @@ class ExportCadSheetDialog:
 
         verts = []
         for ent in self.model.entities:
-            if ent.geom_type in ("POINT", "POLYGON"):
-                for p in ent.points:
-                    verts.append((p[0], p[1], p[2]))
+            if hasattr(ent, "vertices"):
+                for v in ent.vertices:
+                    verts.append((v[0], v[1], v[2]))
+            elif hasattr(ent, "x"):
+                verts.append((ent.x, ent.y, ent.z))
 
         if len(verts) < 3:
             verts = [
