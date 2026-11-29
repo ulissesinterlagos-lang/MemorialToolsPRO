@@ -83,6 +83,11 @@ def get_project_context():
             with open(fname, "r", encoding="utf-8") as f:
                 context.append(f"=== {fname} ===\n{f.read()}")
 
+        for ref in ["docs/REFERENCIA_CAD.md"]:
+        if os.path.exists(ref):
+            with open(ref, "r", encoding="utf-8") as f:
+                context.append(f"=== {ref} (REFERENCIA DE COMPORTAMENTO, NAO COPIAR CODIGO) ===\n{f.read()}")
+    
     return "\n\n".join(context)
 
 
@@ -438,6 +443,9 @@ def build_task_prompt(task):
             "Nao altere codigo Python da aplicacao.\n"
             "Nao altere cron, segredos, nomes de jobs, upload-artifact ou action-gh-release.\n"
             "Gere o requirements.txt, requirements-build.txt e o workflow YAML completo atualizado."
+            "Se existir docs/REFERENCIA_CAD.md, use-o apenas como referencia do comportamento esperado. "
+            "Implemente tudo de forma original em Python; a logica de comandos deve ficar em core/ "
+            "(sem importar dearpygui) e a interface em ui/ apenas chama o motor.\n"
         )
 
     if task["id"] == "TASK-15":
