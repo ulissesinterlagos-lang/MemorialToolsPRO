@@ -91,7 +91,7 @@
   },
   {
     "id": "TASK-16",
-    "status": "pending",
+    "status": "done",
     "title": "Motor de comandos CAD (core/cad_engine.py) com LINE, POINT, CIRCLE, PLINE e UNDO/REDO",
     "description": "Ler docs/REFERENCIA_CAD.md como referencia de comportamento, sem copiar codigo. Criar core/cad_model.py (entidades Point, Line, Polyline, Circle, Arc, Text com camada, cor e id; classe Drawing com camadas, lista de entidades e pilha de undo/redo por copia de estado) e core/cad_engine.py (classe CadEngine sem dependencia de dearpygui): maquina de estados de comandos com prompts, aliases (L, PL, C, PO, E, U), parser de coordenadas absolutas x,y, relativas @dx,dy, polares @dist<angulo e absolutas forcadas #x,y, entrada direta de distancia, Enter/Esc, e metodo run(texto) que executa uma linha de script. Implementar os comandos LINE (segmentos encadeados, opcoes Desfazer e Fechar), POINT, CIRCLE (centro+raio, centro+diametro, 2P, 3P), POLYLINE, ERASE, UNDO e REDO. Incluir tests/test_cad_engine.py cobrindo cada comando, coordenadas relativas/polares, fechar linha, undo/redo e cancelamento."
   },
