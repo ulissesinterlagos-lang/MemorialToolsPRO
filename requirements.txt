@@ -1,0 +1,15 @@
+google-genai
+openai
+pytest
+pyyaml
+pyproj
+shapely
+numpy
+scipy
+geopandas
+pyogrio
+odfpy
+pandas
+ezdxf
+python-docx
+dearpygui
