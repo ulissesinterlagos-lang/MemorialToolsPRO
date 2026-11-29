@@ -76,17 +76,17 @@
     "status": "done",
     "title": "Auditoria Completa, Correção de Bugs e Otimização de Performance",
     "description": "Revisar todos os arquivos em core/, ui/ e main.py. Corrigir possíveis erros de importação circular, falhas de integração entre os diálogos da UI e as funções do núcleo, otimizar a renderização do canvas DearPyGui para grandes nuvens de pontos/poligonais e garantir que o empacotamento PyInstaller inclua todos os dados e dependências ocultas (como pyproj/geopandas)."
+  },
+  {
+    "id": "TASK-14",
+    "status": "pending",
+    "title": "Corrigir CI: cache do uv, dependências versionadas e build Windows",
+    "description": "Criar requirements.txt e requirements-build.txt na raiz do repositório. Atualizar exclusivamente os arquivos YAML localizados em .github/workflows/ para usar astral-sh/setup-uv@v10.4.0 com cache habilitado. No job agentes-ia, usar cache-dependency-glob: requirements.txt. No job compilar-windows, usar cache-dependency-glob: requirements-build.txt. Substituir as listas manuais de pacotes por uv pip install -r requirements.txt e uv pip install -r requirements-build.txt, respectivamente. Não alterar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou action-gh-release. Não criar testes Python para esta tarefa."
+  },
+  {
+    "id": "TASK-15",
+    "status": "pending",
+    "title": "Corrigir layout responsivo, rolagem da janela e remover poligonal de exemplo",
+    "description": "Em main.py e ui/cad_viewport.py: 1) Criar a janela principal (primary window) com no_scrollbar=True, no_scroll_with_mouse=True, no_move=True, no_resize=True, no_title_bar=True e no_collapse=True; definir todos os child_window com no_scrollbar=True, exceto a lista de camadas, que pode ter rolagem própria. 2) Implementar layout responsivo com dpg.set_viewport_resize_callback: a cada alteração, ler dpg.get_viewport_client_width() e dpg.get_viewport_client_height() e recalcular largura/altura da janela principal, do painel lateral (largura fixa de 260 px), do canvas/drawlist (largura = viewport - painel lateral - margens; altura = viewport - altura do menu - altura da barra de ferramentas - altura da barra de status) e da barra de status, que deve ficar sempre visível no rodapé. Chamar esse callback também uma vez após show_viewport. 3) Garantir que o scroll do mouse sobre o canvas seja usado apenas para zoom, sem rolar nenhuma janela-mãe; só tratar o scroll quando dpg.is_item_hovered do canvas. 4) Definir viewport inicial 1280x800 com min_width=900 e min_height=600, e ativar DPI awareness no Windows via ctypes.windll.shcore.SetProcessDpiAwareness(1) dentro de try/except, antes de criar o contexto. 5) Remover completamente qualquer poligonal, pontos ou vértices de exemplo (M-01 a M-05) carregados na inicialização; o CAD deve abrir com canvas vazio e só exibir geometria após importação de arquivo. Quando não houver dados, Zoom Extents deve apenas resetar a vista, sem erro. 6) Não alterar funções em core/. Criar tests/test_startup_state.py validando que o estado inicial do modelo de dados da aplicação não contém vértices nem polígonos, sem depender de abrir janela DearPyGui."
   }
-  {
-  "id": "TASK-14",
-  "status": "pending",
-  "title": "Corrigir CI: cache do uv, dependências versionadas e build Windows",
-  "description": "Criar requirements.txt e requirements-build.txt na raiz do repositório. Atualizar exclusivamente os arquivos YAML localizados em .github/workflows/ para usar astral-sh/setup-uv@v10.4.0 com cache habilitado. No job agentes-ia, usar cache-dependency-glob: requirements.txt. No job compilar-windows, usar cache-dependency-glob: requirements-build.txt. Substituir as listas manuais de pacotes por uv pip install -r requirements.txt e uv pip install -r requirements-build.txt, respectivamente. Não alterar cron, concurrency, segredos, nomes de jobs, condições de execução, lógica de commit/push, upload-artifact ou action-gh-release. Não criar testes Python para esta tarefa."
-}
-  {
-  "id": "TASK-15",
-  "status": "pending",
-  "title": "Corrigir layout responsivo, rolagem da janela e remover poligonal de exemplo",
-  "description": "Em main.py e ui/cad_viewport.py: 1) Criar a janela principal (primary window) com no_scrollbar=True, no_scroll_with_mouse=True, no_move=True, no_resize=True, no_title_bar=True e no_collapse=True; definir todos os child_window com no_scrollbar=True, exceto a lista de camadas, que pode ter rolagem própria. 2) Implementar layout responsivo com dpg.set_viewport_resize_callback: a cada alteração, ler dpg.get_viewport_client_width() e dpg.get_viewport_client_height() e recalcular largura/altura da janela principal, do painel lateral (largura fixa de 260 px), do canvas/drawlist (largura = viewport - painel lateral - margens; altura = viewport - altura do menu - altura da barra de ferramentas - altura da barra de status) e da barra de status, que deve ficar sempre visível no rodapé. Chamar esse callback também uma vez após show_viewport. 3) Garantir que o scroll do mouse sobre o canvas seja usado apenas para zoom, sem rolar nenhuma janela-mãe; só tratar o scroll quando dpg.is_item_hovered do canvas. 4) Definir viewport inicial 1280x800 com min_width=900 e min_height=600, e ativar DPI awareness no Windows via ctypes.windll.shcore.SetProcessDpiAwareness(1) dentro de try/except, antes de criar o contexto. 5) Remover completamente qualquer poligonal, pontos ou vértices de exemplo (M-01 a M-05) carregados na inicialização; o CAD deve abrir com canvas vazio e só exibir geometria após importação de arquivo. Quando não houver dados, Zoom Extents deve apenas resetar a vista, sem erro. 6) Não alterar funções em core/. Criar tests/test_startup_state.py validando que o estado inicial do modelo de dados da aplicação não contém vértices nem polígonos, sem depender de abrir janela DearPyGui."
-}
 ]
