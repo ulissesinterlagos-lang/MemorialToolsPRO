@@ -1,8 +1,16 @@
-.aider*
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.coverage
+.venv/
+venv/
+.uv/
 build/
 dist/
 *.spec
+*.exe
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
