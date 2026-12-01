@@ -549,3 +549,43 @@ class ExportCadSheetDialog:
                 dpg.delete_item(self.tag_window)
         except Exception:
             pass
+
+
+def _show_file_dialog(tag: str, label: str, extensions: list[str], callback):
+    """Helper para mostrar dialog de arquivo nativo (usa tkinter se disponível)."""
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes('-topmost', True)
+        if "open" in tag or "import" in tag:
+            filepath = filedialog.askopenfilename(
+                title=label,
+                filetypes=[(f"Arquivos {ext.upper()}", f"*{ext}") for ext in extensions] + [("Todos", "*.*")]
+            )
+        else:
+            filepath = filedialog.asksaveasfilename(
+                title=label,
+                filetypes=[(f"Arquivos {ext.upper()}", f"*{ext}") for ext in extensions] + [("Todos", "*.*")],
+                defaultextension=extensions[0] if extensions else ""
+            )
+        root.destroy()
+        if filepath:
+            callback(filepath)
+    except Exception:
+        # Fallback: try dearpygui file dialog (limited)
+        dpg = _get_dpg()
+        if dpg:
+            with dpg.file_dialog(
+                tag=f"fd_{tag}",
+                directory_selector=False,
+                show=True,
+                callback=lambda s, a: (callback(a.get("file_path_name")) if a.get("file_path_name") else None, dpg.delete_item(f"fd_{tag}")),
+                cancel_callback=lambda: dpg.delete_item(f"fd_{tag}"),
+                width=600,
+                height=400,
+            ):
+                for ext in extensions:
+                    dpg.add_file_extension(ext, color=(150, 255, 150, 255))
+                dpg.add_file_extension(".*", color=(200, 200, 200, 255))

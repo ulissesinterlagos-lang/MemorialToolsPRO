@@ -11,5 +11,6 @@ pyogrio
 odfpy
 pandas
 ezdxf
+matplotlib
 python-docx
 dearpygui

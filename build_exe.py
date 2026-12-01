@@ -1,26 +1,57 @@
-"""Script utilitario para automatizar a compilacao do executavel via PyInstaller."""
+"""Script utilitário para automatizar a compilação do executável via PyInstaller."""
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
 def build() -> None:
-    spec_file = Path("topocad.spec")
+    spec_file = Path("VitaCAD.spec")
+
     if not spec_file.exists():
-        print("Erro: Arquivo topocad.spec nao encontrado na raiz do projeto.")
+        print(
+            "Erro: Arquivo VitaCAD.spec não encontrado na raiz do projeto.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
-    print("Iniciando compilacao do executavel VitaCAD com PyInstaller...")
-    cmd = [sys.executable, "-m", "PyInstaller", "--clean", str(spec_file)]
-    
+    if shutil.which("pyinstaller") is None:
+        try:
+            import PyInstaller  # noqa: F401
+        except ImportError:
+            print(
+                "Erro: PyInstaller não está instalado neste ambiente Python.\n"
+                "Instale com: python -m pip install pyinstaller",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+    print("Iniciando compilação do executável VitaCAD com PyInstaller...")
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--clean",
+        "--noconfirm",
+        str(spec_file),
+    ]
+
     result = subprocess.run(cmd)
+
     if result.returncode == 0:
-        print("\n[SUCESSO] Compilacao concluida com exito! Executavel gerado na pasta dist/.")
+        print(
+            "\n[SUCESSO] Compilação concluída com êxito! "
+            "Executável gerado na pasta dist/."
+        )
     else:
-        print("\n[ERRO] Falha durante a compilacao do PyInstaller.", file=sys.stderr)
+        print(
+            "\n[ERRO] Falha durante a compilação do PyInstaller.",
+            file=sys.stderr,
+        )
         sys.exit(result.returncode)
 
 

@@ -109,47 +109,55 @@
   },
   {
     "id": "TASK-19A",
-    "status": "pending",
+    "status": "done",
     "title": "Persistencia: salvar/abrir DXF e projeto nativo JSON",
     "description": "Criar core/cad_io.py com funcoes save_dxf, load_dxf, save_project e load_project. Suportar entidades Line, Point, Circle, LWPolyline e Text, preservando camadas e cores. Nao alterar core/cad_model.py nem core/cad_engine.py. Crie tests/test_cad_io.py cobrindo ciclo salvar/abrir em DXF e JSON com comparacao de entidades. Nao abrir janelas nos testes.",
     "status_note": "Substitui parte da TASK-19 original"
   },
   {
     "id": "TASK-19B",
-    "status": "pending",
+    "status": "done",
     "title": "Comandos topograficos: vertices, dist/az, poligonal",
     "description": "Criar core/cad_commands_topo.py com comandos VERTICES (numeracao com prefixo e inicio configuraveis), DISTAZ (saida 'Distancia:' e 'Azimute:') e POLIGONAL (mensagem 'Poligonal fechada criada' quando fecha). Reusar core/geodesy.py. Nao alterar core/cad_model.py nem core/cad_engine.py. Crie tests/test_topo_commands.py. Nao abrir janelas nos testes.",
     "status_note": "Substitui parte da TASK-19 original"
   },
   {
     "id": "TASK-19C",
-    "status": "pending",
+    "status": "done",
     "title": "Exportar PNG e integrar motor ao nucleo topografico",
     "description": "Adicionar exportacao PNG em ui/cad_viewport.py usando matplotlib (sem abrir janela). Conectar o motor aos modulos topograficos existentes em core/. Preservar todas as classes e imports existentes, incluindo ArcEntity em core/cad_model.py. Crie tests de integracao. Nao abrir janelas nos testes.",
     "status_note": "Substitui parte da TASK-19 original"
   },
   {
     "id": "TASK-20",
-    "status": "pending",
+    "status": "done",
     "title": "Comandos de pontos e polilinhas topograficos (secoes B e C da referencia)",
     "description": "Ler docs/REFERENCIA_CAD.md secoes B e C como referencia de comportamento, sem copiar codigo. Em core/cad_engine.py (ou core/cad_commands_topo.py), implementar comandos PONTUAR (numerar vertices de polilinha com prefixo e inicio configuraveis), TEXTOPONTOS, AUTOLINHA, REGIAO (contorno fechado a partir de linhas), INSVERT, REMVERT, QUEBVERT, REMSEG, JUNTAR, INVERTER e VERTDUP. Reusar core/importers_points.py e core/geodesy.py. Incluir tests/test_cad_topo_commands.py."
   },
   {
     "id": "TASK-21",
-    "status": "pending",
+    "status": "done",
     "title": "Comandos de medicao, cotagem, roteiro e memorial (secoes D e G da referencia)",
     "description": "Ler docs/REFERENCIA_CAD.md secoes D e G como referencia de comportamento. Implementar comandos AREA, COMPR, DIST, COORD, ANG, COTAR (segmentos, curvas, angulos e lotes), ROTEIRO (tabela de vertices) e MEMORIAL (polilinha fechada, vertice inicial e sentido, modelo, documento), reusando core/memorial.py, core/drawing_layout.py e core/geodesy.py. Incluir editor simples de modelos com campos variaveis em core/memorial_templates.py. Incluir tests/test_cad_measure_memorial.py."
   },
   {
     "id": "TASK-22",
-    "status": "pending",
+    "status": "done",
     "title": "Fluxo GeoINCRA/SIGEF e divisao de areas no CAD (secoes G e H da referencia)",
     "description": "Implementar comandos CRIARSIGEF (planilha .ods a partir da poligonal), CSVSIGEF, SIGMAS (inserir RMS por vertice), COMPCOORD (comparar coordenadas), AREASGL, DIVISAO (por area exata, proporcao ou N partes, reusando core/subdivision.py), CONVERTER (SIRGAS 2000, SAD69, WGS84 e fusos) e LERMEMO (restituir poligonal a partir de texto de memorial). Incluir tests/test_cad_sigef_commands.py."
   },
   {
     "id": "TASK-23",
-    "status": "pending",
+    "status": "done",
     "title": "Auditoria final: verificar implementacao, erros e bugs entre as evolucoes",
     "description": "Revisar todos os arquivos em core/, ui/, tests/ e main.py apos a conclusao das tarefas 19A a 22. Verificar: 1) imports circulares e classes/funcoes faltantes (especialmente ArcEntity, LineEntity, PointEntity em core/cad_model.py e core/__init__.py); 2) integracao entre motor (core/cad_engine.py), comandos topograficos (core/cad_commands_topo.py), persistencia (core/cad_io.py) e interface (ui/); 3) bugs de logica em calculos geodesicos, poligonais, areas e volumes; 4) testes quebrados ou desatualizados; 5) performance de renderizacao e operacoes com muitas entidades; 6) compatibilidade com o empacotamento PyInstaller. Corrigir apenas o que estiver quebrado, preservando tudo que funciona. Rodar pytest -v completo e garantir que todos os testes passem. Nao alterar arquivos em .github/."
+  },
+  {
+    "id": "TASK-24",
+    "status": "done",
+    "title": "Auditoria do executavel: tela preta no PyInstaller (VitaCAD.exe)",
+    "description": "O executavel gerado via PyInstaller (dist/VitaCAD.exe, --onefile --windowed) abriu apenas tela preta sem renderizar interface (DearPyGui). Auditar codigo de implementacao que nao fez o executavel desenhar corretamente: 1) integracao de contexto DearPyGui (dpg.create_context/create_viewport/setup_dearpygui/set_primary_window) em main.py e ui/cad_viewport.py; 2) assets/fonts do DearPyGui e hidden imports ausentes no bundle; 3) dependencias e dados de runtime (matplotlib Agg, pyproj, shapely) necessarios ao carregamento; 4) possiveis erros de implementacao no build (hooks, datas). Corrigir apenas o que estiver quebrado, preservando tudo que funciona. Rodar pytest -q completo e garantir que todos os testes passem.",
+    "status_note": "Auditoria concluida (8 rodadas de verificacao). Corrigido: 1) layout cortado ao maximizar - janela principal usa width=-1/height=-1 (antes autosize_x/autosize_y, nao suportado pelo DearPyGui 2.3.1), group horizontal com width=-1, canvas com width=-1 para preencher ao lado da sidebar; 2) crosshair travado no canto - _get_canvas_local_mouse_pos com fallback duplo (canvas_window + drawlist) e sanitizacao de coordenadas negativas; 3) entrada de teclado durante comandos ativos - _on_command_enter alimenta engine.run() que dispatcher para active_command.feed(), foco retorna para a linha de comando apos clique no canvas; 4) LineCommand is_finished definido ao concluir segmento; 5) preview rubber band acumula pontos e limpa ao concluir; 6) forcagem de codificacao UTF-8 no entrypoint (main.py) - stdout/stderr reconfigure + SetConsoleOutputCP(65001); 7) CORRECAO DE RUNTIME DESCOBRADA VIA EXECUTAVEL: comandos CIRCLE/ARC/POLYGON/ELLIPSE faziam float(user_input) direto e quebravam com ValueError ao receberem coordenadas de clique do canvas (ex.: '30.0,86.75,0'); adicionado CadCommand.resolve_measurement() que aceita numero puro ou coordenada (magnitude a partir do ponto de referencia). Build PyInstaller regenerado com sucesso (dist/VitaCAD.exe, 120.9 MB). Testes: 170 passed.",
+    "completed_at": "2026-12-01"
   }
 ]

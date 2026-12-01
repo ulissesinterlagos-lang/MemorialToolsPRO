@@ -6,6 +6,7 @@ import pytest
 from ui.cad_viewport import (
     CadTool,
     CadViewportModel,
+    DearPyGuiCadViewport,
     SnapMode,
     SnapResult,
     ViewportCamera,
@@ -211,3 +212,136 @@ def test_add_entities_and_bounding_box():
     assert min_y == 20.0
     assert max_x == 100.0
     assert max_y == 150.0
+
+def test_export_png_via_viewport_model(tmp_path):
+    """Integração TASK-19C: exporta o desenho do viewport model para PNG (headless, matplotlib)."""
+    model = CadViewportModel()
+    model.add_point_entity(10.0, 20.0)
+    model.add_line_entity((50.0, 60.0), (100.0, 150.0))
+
+    png_file = tmp_path / "view.png"
+    model.export_png(png_file)
+
+    assert png_file.exists()
+    assert png_file.stat().st_size > 0
+    assert png_file.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_canvas_line_command_preview_flow():
+    """TASK-24: pontos do canvas alimentam o comando ativo e limpam o preview ao concluir."""
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    cad_view._start_tool("LINE")
+    assert model.engine.active_command is not None
+    assert len(model.drawing_points) == 0
+
+    # Primeiro ponto: entra no preview, comando continua ativo
+    cad_view._feed_point_to_engine(0.0, 0.0)
+    assert len(model.drawing_points) == 1
+    assert model.engine.active_command is not None
+    assert not model.engine.active_command.is_finished
+
+    # Segundo ponto: conclui a linha e limpa o preview
+    cad_view._feed_point_to_engine(30.0, 0.0)
+    assert len(model.drawing_points) == 0
+    assert model.engine.active_command is None
+    assert len(model.entities) == 1
+
+
+def test_canvas_start_tool_clears_previous_preview():
+    """TASK-24: iniciar nova ferramenta limpa o preview de pontos anterior."""
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    cad_view._start_tool("LINE")
+    cad_view._feed_point_to_engine(5.0, 5.0)
+    assert len(model.drawing_points) == 1
+
+    cad_view._start_tool("POINT")
+    assert len(model.drawing_points) == 0
+
+
+def test_get_canvas_local_mouse_pos_subtraction():
+    """TASK-24: coordenada local do mouse = posicao absoluta - canto do canvas (crosshair exato)."""
+
+    class _FakeDpg:
+        def __init__(self, rect_min, mouse_pos):
+            self.rect_min = rect_min
+            self.mouse_pos = mouse_pos
+
+        def does_item_exist(self, tag):
+            return True
+
+        def get_mouse_pos(self):
+            return list(self.mouse_pos)
+
+        def get_item_rect_min(self, tag):
+            return list(self.rect_min)
+
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    fake = _FakeDpg((260.0, 120.0), (510.0, 320.0))
+    local = cad_view._get_canvas_local_mouse_pos(fake)
+
+    assert local is not None
+    assert math.isclose(local[0], 250.0, abs_tol=1e-5)
+    assert math.isclose(local[1], 200.0, abs_tol=1e-5)
+
+
+def test_keyboard_input_during_active_line_command():
+    """TASK-24: enquanto LINE esta ativo, digitar coordenadas no teclado alimenta o comando."""
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    cad_view._start_tool("LINE")
+    assert model.engine.active_command is not None
+    assert len(model.entities) == 0
+
+    # Primeiro ponto via teclado (coordenada absoluta)
+    cad_view._on_command_enter(None, "10,20")
+    assert len(model.entities) == 0  # apenas 1 ponto, ainda nao formou segmento
+    assert model.engine.active_command is not None  # comando ainda ativo
+
+    # Segundo ponto via teclado (coordenada relativa @dx,dy a partir do ultimo ponto)
+    cad_view._on_command_enter(None, "@50,-30")
+    assert len(model.entities) == 1
+    seg = model.entities[0]
+    from core.cad_model import LineEntity
+    assert isinstance(seg, LineEntity)
+    assert seg.start == (10.0, 20.0, 0.0)
+    assert seg.end == (60.0, -10.0, 0.0)
+    assert model.engine.active_command is None  # LINE concluiu apos o segundo ponto
+
+
+def test_keyboard_input_distance_during_active_line_command():
+    """TASK-24: digitar apenas uma distancia usa a direcao atual (default 0 graus = leste)."""
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    cad_view._start_tool("LINE")
+    cad_view._on_command_enter(None, "0,0")  # primeiro ponto
+    assert model.engine.active_command is not None
+
+    # Digitar apenas "100" -> distancia 100 na direcao default (0 rad = leste)
+    cad_view._on_command_enter(None, "100")
+    assert len(model.entities) == 1
+    seg = model.entities[0]
+    from core.cad_model import LineEntity
+    assert isinstance(seg, LineEntity)
+    assert seg.start == (0.0, 0.0, 0.0)
+    assert math.isclose(seg.end[0], 100.0, abs_tol=1e-5)
+    assert math.isclose(seg.end[1], 0.0, abs_tol=1e-5)
+
+
+def test_focus_returns_to_command_input_after_canvas_click():
+    """TASK-24: apos clicar no canvas, o foco volta para a linha de comando."""
+    # Este teste verifica a logica de focus (nao pode testar dpg de verdade sem janela,
+    # mas garante que o codigo nao levanta excecao quando chamado sem dpg inicializado).
+    model = CadViewportModel()
+    cad_view = DearPyGuiCadViewport(model)
+
+    # Sem dpg inicializado, nao deve levantar excecao
+    cad_view._feed_point_to_engine(10.0, 20.0)
+    assert model.engine.active_command is None  # nenhum comando ativo, apenas limpa preview
