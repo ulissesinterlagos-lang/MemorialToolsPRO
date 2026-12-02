@@ -739,8 +739,16 @@ class DearPyGuiCadViewport:
                         dpg.add_item_deactivated_handler(callback=self._on_canvas_release)
                         dpg.add_item_hover_handler(callback=self._on_canvas_hover)
                         dpg.add_item_scroll_handler(callback=self._on_canvas_scroll)
-                        dpg.add_item_drag_handler(callback=self._on_canvas_drag)
                     dpg.bind_item_handler_registry(self.tag_drawlist, "canvas_handler_reg")
+
+                # O arraste do mouse é um evento global no Dear PyGui e deve
+                # ser registrado em handler_registry, não em item_handler_registry.
+                with dpg.handler_registry(tag="cad_global_mouse_handler"):
+                    dpg.add_mouse_drag_handler(
+                        button=dpg.mvMouseButton_Middle,
+                        threshold=1,
+                        callback=self._on_canvas_drag,
+                    )
 
             # Status Bar - sempre visível no rodapé
             with dpg.group(tag="status_bar_group", horizontal=True, width=-1):
